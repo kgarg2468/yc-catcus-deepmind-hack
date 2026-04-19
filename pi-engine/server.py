@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from pi_engine import config
 from pi_engine.cactus_router import CactusRouter
+from pi_engine.forwarder import MacForwarder
 from pi_engine.whisper_router import WhisperRouter
 
 _FUNCTION_RE = re.compile(r"<function=(\w+)>(.*?)</function>", re.DOTALL)
@@ -31,6 +32,7 @@ log = logging.getLogger("pi-engine")
 
 _router: CactusRouter | None = None
 _whisper: WhisperRouter | None = None
+_forwarder: MacForwarder | None = None
 _model_lock = asyncio.Lock()
 _whisper_lock = asyncio.Lock()
 _settings = config.load()
@@ -53,6 +55,15 @@ async def lifespan(_: FastAPI):
         WhisperRouter, _settings.cactus_python_dir, _settings.whisper_model
     )
     log.info("whisper loaded in %.1fs", time.time() - t0)
+
+    global _forwarder
+    _forwarder = MacForwarder(
+        url=_settings.mac_receiver_url,
+        bearer=_settings.mac_receiver_key,
+        timeout_s=_settings.mac_receiver_timeout_s,
+    )
+    log.info("forwarder", enabled=_forwarder.enabled, url=_settings.mac_receiver_url or "(none)")
+
     try:
         yield
     finally:
@@ -113,6 +124,9 @@ class AudioIntentResponse(BaseModel):
     transcribe_ms: int
     intent_ms: int
     total_ms: int
+    forwarded: bool = False
+    mac_result: dict[str, Any] | None = None
+    forward_ms: int = 0
 
 
 @app.post("/v1/audio/intent", response_model=AudioIntentResponse, dependencies=[Depends(require_bearer)])
@@ -134,6 +148,13 @@ async def audio_intent(
     wav_bytes = await audio.read()
     if not wav_bytes:
         raise HTTPException(status_code=400, detail="empty audio upload")
+    log.info("audio received", size=len(wav_bytes), header=wav_bytes[:32].hex())
+    # snapshot last upload for debugging
+    try:
+        with open("/tmp/last_upload.wav", "wb") as f:
+            f.write(wav_bytes)
+    except Exception:
+        pass
 
     t_total = time.time()
 
@@ -145,6 +166,9 @@ async def audio_intent(
         stt = await asyncio.to_thread(_whisper.transcribe_wav_bytes, wav_bytes, {})
     transcribe_ms = int((time.time() - t0) * 1000)
     transcript = (stt.get("response") or "").strip()
+    # Strip Whisper meta-tokens like <|nn|>, <|la|>, <|en|>, etc. from anywhere in the transcript.
+    import re as _re
+    transcript = _re.sub(r"<\|[a-z\-]{2,8}\|>", "", transcript).strip()
     if not transcript:
         return AudioIntentResponse(
             transcript="",
@@ -173,6 +197,28 @@ async def audio_intent(
     intent_resp = await intent(intent_req)
     intent_ms = int((time.time() - t0) * 1000)
 
+    # 3. Optionally forward to Mac receiver
+    forwarded = False
+    mac_result: dict[str, Any] | None = None
+    forward_ms = 0
+    if _forwarder is not None and _forwarder.enabled:
+        fc = intent_resp.function_calls[0] if intent_resp.function_calls else None
+        # Prefer goal extraction from tool args; fall back to raw transcript
+        forward_goal = None
+        if fc:
+            args = fc.get("arguments") or {}
+            forward_goal = args.get("goal") if isinstance(args, dict) else None
+        if not forward_goal:
+            forward_goal = transcript
+        t0 = time.time()
+        try:
+            mac_result = await _forwarder.execute(goal=forward_goal)
+            forwarded = True
+        except Exception as e:
+            log.error("forward failed", error=repr(e))
+            mac_result = {"error": repr(e)}
+        forward_ms = int((time.time() - t0) * 1000)
+
     return AudioIntentResponse(
         transcript=transcript,
         function_calls=intent_resp.function_calls,
@@ -182,6 +228,9 @@ async def audio_intent(
         transcribe_ms=transcribe_ms,
         intent_ms=intent_ms,
         total_ms=int((time.time() - t_total) * 1000),
+        forwarded=forwarded,
+        mac_result=mac_result,
+        forward_ms=forward_ms,
     )
 
 

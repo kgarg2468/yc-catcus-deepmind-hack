@@ -36,6 +36,7 @@ public actor VoiceCapture {
     private var startedAt: Date?
     private var capTask: Task<Void, Never>?
     private var running = false
+    private var sink: PCMSink?
 
     public init(config: Config = .init()) { self.config = config }
 
@@ -46,14 +47,22 @@ public actor VoiceCapture {
         try await Self.ensurePermission()
 
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.record, mode: .measurement, options: [.duckOthers])
+        try session.setCategory(.playAndRecord, mode: .default,
+                                options: [.defaultToSpeaker, .allowBluetooth])
+        try session.setPreferredSampleRate(config.sampleRate)
+        try session.setPreferredIOBufferDuration(0.02)  // ~20ms
         try session.setActive(true, options: [])
 
         pcm.removeAll(keepingCapacity: true)
         startedAt = .init()
 
         let input = engine.inputNode
+        // Get the format AFTER activating the session so hardware rates settle.
         let inputFormat = input.outputFormat(forBus: 0)
+        guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0 else {
+            try? session.setActive(false, options: [.notifyOthersOnDeactivation])
+            throw Err.underlying("input format invalid: sr=\(inputFormat.sampleRate) ch=\(inputFormat.channelCount)")
+        }
         let targetFormat = AVAudioFormat(
             commonFormat: .pcmFormatInt16,
             sampleRate: config.sampleRate,
@@ -64,8 +73,11 @@ public actor VoiceCapture {
             throw Err.underlying("no converter \(inputFormat) -> \(targetFormat)")
         }
 
-        input.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { [weak self] buf, _ in
-            guard let self else { return }
+        // Synchronous sink so we never drop buffers due to actor hop latency.
+        let sink = PCMSink()
+        self.sink = sink
+
+        input.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { buf, _ in
             let outCap = AVAudioFrameCount(
                 Double(buf.frameLength) * targetFormat.sampleRate / inputFormat.sampleRate
             ) + 128
@@ -84,11 +96,9 @@ public actor VoiceCapture {
                 return buf
             }
             if status == .error || cErr != nil { return }
-            if let chan = out.int16ChannelData?.pointee {
-                let byteCount = Int(out.frameLength) * MemoryLayout<Int16>.size
-                let bytes = Data(bytes: chan, count: byteCount)
-                Task { await self.append(bytes) }
-            }
+            guard let chan = out.int16ChannelData?.pointee else { return }
+            let byteCount = Int(out.frameLength) * MemoryLayout<Int16>.size
+            sink.append(bytes: chan, count: byteCount)
         }
 
         engine.prepare()
@@ -107,6 +117,24 @@ public actor VoiceCapture {
         pcm.append(bytes)
     }
 
+    /// Thread-safe byte sink written from the real-time audio thread.
+    final class PCMSink: @unchecked Sendable {
+        private let lock = NSLock()
+        private var buffer = Data()
+
+        func append(bytes: UnsafePointer<Int16>, count: Int) {
+            lock.lock(); defer { lock.unlock() }
+            buffer.append(Data(bytes: bytes, count: count))
+        }
+
+        func drain() -> Data {
+            lock.lock(); defer { lock.unlock() }
+            let out = buffer
+            buffer.removeAll(keepingCapacity: false)
+            return out
+        }
+    }
+
     @discardableResult
     public func stop() async throws -> Data {
         guard running else { return pcm }
@@ -116,6 +144,11 @@ public actor VoiceCapture {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+
+        if let s = sink {
+            pcm.append(s.drain())
+            sink = nil
+        }
 
         let ms = Int((Date().timeIntervalSince(startedAt ?? .init())) * 1000)
         if ms < config.minDurationMs {

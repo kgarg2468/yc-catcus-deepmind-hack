@@ -18,6 +18,11 @@ class Settings(BaseSettings):
 
     log_level: str = "info"
 
+    # Optional: forward extracted intent to Mac receiver (set to e.g. http://100.105.123.71:9200)
+    mac_receiver_url: str = ""
+    mac_receiver_key: str = ""
+    mac_receiver_timeout_s: float = 30.0
+
 
 def load() -> Settings:
     return Settings()

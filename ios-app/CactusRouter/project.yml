@@ -16,9 +16,9 @@ settings:
     GENERATE_INFOPLIST_FILE: "NO"
 
 packages:
-  ZIPFoundation:
-    url: https://github.com/weichsel/ZIPFoundation
-    from: "0.9.19"
+  SSZipArchive:
+    url: https://github.com/ZipArchive/ZipArchive
+    from: "2.5.5"
 
 targets:
   CactusRouter:
@@ -33,7 +33,8 @@ targets:
       - framework: Vendor/cactus-ios.xcframework
         embed: true
         codeSign: true
-      - package: ZIPFoundation
+      - package: SSZipArchive
+        product: ZipArchive
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: info.orcanet.CactusRouter

@@ -25,7 +25,7 @@ final class AgentCoordinator: ObservableObject {
     @Published private(set) var log: [LogLine] = []
     @Published private(set) var transcript: String = ""
 
-    private let whisperID = "openai/whisper-small"
+    private let whisperID = "UsefulSensors/moonshine-base"
     private let agentID   = "google/gemma-4-E2B-it"
 
     private let downloader = ModelDownloader(baseDir: ModelDownloader.defaultBaseDir)
@@ -63,16 +63,16 @@ final class AgentCoordinator: ObservableObject {
         var wFrac = 0.0, aFrac = 0.0
 
         phase = .downloadingModels(
-            fractionWhisper: 0, fractionAgent: 0, active: "whisper-small"
+            fractionWhisper: 0, fractionAgent: 0, active: "moonshine-base"
         )
-        append(.info, "Downloading \(whisperID) (~150 MB)…")
+        append(.info, "Downloading \(whisperID) (~60 MB)…")
         let whisperDir: URL
         do {
             whisperDir = try await downloader.ensureModel(id: whisperID) { p in
                 wFrac = p.fraction
                 Task { @MainActor in
                     self.phase = .downloadingModels(
-                        fractionWhisper: wFrac, fractionAgent: aFrac, active: "whisper-small"
+                        fractionWhisper: wFrac, fractionAgent: aFrac, active: "moonshine-base"
                     )
                 }
             }
@@ -86,7 +86,7 @@ final class AgentCoordinator: ObservableObject {
         phase = .downloadingModels(
             fractionWhisper: 1, fractionAgent: 0, active: "gemma-4-E2B"
         )
-        append(.info, "Downloading \(agentID) (~1.5 GB)…")
+        append(.info, "Downloading \(agentID) (~4.7 GB)…")
         let agentDir: URL
         do {
             agentDir = try await downloader.ensureModel(id: agentID) { p in
@@ -153,6 +153,7 @@ final class AgentCoordinator: ObservableObject {
                 phase = .ready
                 return
             }
+            append(.info, "PCM captured: \(pcm.count) bytes (\(pcm.count / 32000) s @ 16kHz mono i16)")
             if pcm.isEmpty {
                 phase = .ready
                 return
@@ -164,17 +165,19 @@ final class AgentCoordinator: ObservableObject {
     private func transcribeAndRun(pcm: Data) async {
         phase = .transcribing
         let t0 = Date()
-        let text: String
+        let raw: String
         do {
-            text = try await whisper.transcribe(pcm: pcm)
+            raw = try await whisper.transcribeRaw(pcm: pcm)
         } catch {
-            append(.error, "whisper: \(error)")
+            append(.error, "stt: \(error)")
             phase = .ready
             return
         }
         let ms = Int(Date().timeIntervalSince(t0) * 1000)
+        append(.info, "stt raw [\(ms)ms]: \(raw.prefix(400))")
+        let text = CactusWhisper.parseText(raw)
         transcript = text
-        append(.user, "🎙 [\(ms)ms] \(text)")
+        append(.user, "🎙 \(text)")
 
         if text.isEmpty {
             append(.info, "no transcript; skipping")
@@ -217,5 +220,33 @@ final class AgentCoordinator: ObservableObject {
     private func append(_ kind: LogLine.Kind, _ text: String) {
         log.append(LogLine(kind: kind, text: text))
         if log.count > 500 { log.removeFirst(log.count - 500) }
+        Self.writeToFile(kind: kind, text: text)
+    }
+
+    // Persistent file log for off-device diagnosis via `devicectl copy from`.
+    private static let logURL: URL = {
+        let docs = try! FileManager.default.url(
+            for: .documentDirectory, in: .userDomainMask,
+            appropriateFor: nil, create: true)
+        return docs.appendingPathComponent("session.log")
+    }()
+
+    private static let logQueue = DispatchQueue(label: "cactus.filelog")
+
+    private static func writeToFile(kind: LogLine.Kind, text: String) {
+        let stamp = ISO8601DateFormatter().string(from: Date())
+        let line = "\(stamp) [\(kind)] \(text)\n"
+        logQueue.async {
+            if let data = line.data(using: .utf8) {
+                if FileManager.default.fileExists(atPath: logURL.path),
+                   let h = try? FileHandle(forWritingTo: logURL) {
+                    try? h.seekToEnd()
+                    try? h.write(contentsOf: data)
+                    try? h.close()
+                } else {
+                    try? data.write(to: logURL)
+                }
+            }
+        }
     }
 }

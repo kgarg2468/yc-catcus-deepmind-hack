@@ -1,7 +1,7 @@
-"""HTTP receiver: accepts intent JSON from Pi, runs mobile-use on iOS Simulator.
+"""HTTP receiver: accepts intent JSON from Pi, drives iOS Simulator directly.
 
-Boots the same stack as bridge.cli (Cactus → openai shim → MobileUseAdapter)
-and exposes /v1/execute for the Pi forwarder to call.
+v1: bypasses mobile-use's planner LLM loop entirely. Parses goal text into
+known action verbs (open app, type, screenshot, ...) and executes via xcrun simctl.
 
   $ uv run wooly-receiver
 """
@@ -11,6 +11,7 @@ import asyncio
 import logging
 import os
 import time
+import traceback
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -19,15 +20,12 @@ import uvicorn
 from fastapi import Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from bridge import agent_thoughts, config, openai_shim
-from bridge.cactus_router import CactusRouter
-from bridge.mobile_use_adapter import MobileUseAdapter
+from bridge import cactus_cloud, config
+from bridge.sim_controller import SimpleSimController
 
 log = structlog.get_logger("wooly-receiver")
 
-_router: CactusRouter | None = None
-_adapter: MobileUseAdapter | None = None
-_shim_task: asyncio.Task | None = None
+_sim: SimpleSimController | None = None
 _settings = config.load()
 _boot_t = time.time()
 _shared_key = os.environ.get("WOOLY_SHARED_KEY", "")
@@ -35,7 +33,7 @@ _shared_key = os.environ.get("WOOLY_SHARED_KEY", "")
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    global _router, _adapter, _shim_task
+    global _sim
 
     logging.basicConfig(level=_settings.log_level.upper(), format="%(message)s")
     structlog.configure(
@@ -45,49 +43,19 @@ async def lifespan(_: FastAPI):
             structlog.dev.ConsoleRenderer(),
         ]
     )
-    agent_thoughts.install()
 
-    log.info("boot.cactus", model=_settings.cactus_model)
-    _router = await asyncio.to_thread(
-        CactusRouter, _settings.cactus_python_dir, _settings.cactus_model
-    )
-
-    log.info("boot.shim", host=_settings.shim_host, port=_settings.shim_port)
-    app_shim = openai_shim.build_app(_router)
-    cfg = uvicorn.Config(app_shim, host=_settings.shim_host, port=_settings.shim_port, log_level="warning")
-    server = uvicorn.Server(cfg)
-    _shim_task = asyncio.create_task(server.serve(), name="openai-shim")
-    for _ in range(50):
-        await asyncio.sleep(0.1)
-        if server.started:
-            break
-
-    os.environ["OPENAI_BASE_URL"] = f"http://{_settings.shim_host}:{_settings.shim_port}/v1"
-    os.environ.setdefault("OPENAI_API_KEY", "cactus")
-
-    log.info("boot.mobile_use", target=_settings.mobile_use_target, sim=_settings.mobile_use_simulator_name)
-    _adapter = MobileUseAdapter(
-        target=_settings.mobile_use_target,
-        simulator_name=_settings.mobile_use_simulator_name,
-        android_serial=_settings.mobile_use_android_serial,
-    )
-    await _adapter.init()
+    log.info("boot.sim", target=_settings.mobile_use_target, sim=_settings.mobile_use_simulator_name)
+    _sim = SimpleSimController(simulator_name=_settings.mobile_use_simulator_name)
+    await _sim.init()
     log.info("boot.ready")
 
     try:
         yield
     finally:
-        if _shim_task is not None:
-            _shim_task.cancel()
-            try:
-                await _shim_task
-            except (asyncio.CancelledError, Exception):
-                pass
-        if _router is not None:
-            _router.destroy()
+        pass
 
 
-app = FastAPI(title="wooly intent receiver", lifespan=lifespan)
+app = FastAPI(title="wooly intent receiver (sim direct)", lifespan=lifespan)
 
 
 def require_bearer(request: Request) -> None:
@@ -105,7 +73,10 @@ class ExecuteRequest(BaseModel):
 
 class ExecuteResponse(BaseModel):
     goal: str
+    action: str
+    args: dict[str, Any]
     success: bool
+    output: str = ""
     error: str | None = None
     duration_ms: int
 
@@ -118,7 +89,6 @@ def _resolve_goal(req: ExecuteRequest) -> str:
         args = req.function_call.get("arguments") or {}
         if name == "run_mobile_use_goal" and "goal" in args:
             return str(args["goal"]).strip()
-        # generic fallback: stringify
         return f"{name}({', '.join(f'{k}={v!r}' for k, v in args.items())})"
     raise HTTPException(status_code=400, detail="provide goal or function_call")
 
@@ -126,8 +96,7 @@ def _resolve_goal(req: ExecuteRequest) -> str:
 @app.get("/v1/healthz")
 async def healthz() -> dict[str, Any]:
     return {
-        "status": "ok" if _adapter is not None else "loading",
-        "model": _settings.cactus_model,
+        "status": "ok" if _sim is not None else "loading",
         "target": _settings.mobile_use_target,
         "sim": _settings.mobile_use_simulator_name,
         "uptime_s": int(time.time() - _boot_t),
@@ -136,29 +105,100 @@ async def healthz() -> dict[str, Any]:
 
 @app.post("/v1/execute", response_model=ExecuteResponse, dependencies=[Depends(require_bearer)])
 async def execute(req: ExecuteRequest) -> ExecuteResponse:
-    if _adapter is None:
-        raise HTTPException(status_code=503, detail="adapter not initialized")
+    if _sim is None:
+        raise HTTPException(status_code=503, detail="sim not initialized")
 
     goal = _resolve_goal(req)
     if not goal:
         raise HTTPException(status_code=400, detail="empty goal")
 
     log.info("execute.start", goal=goal)
-    agent_thoughts.set_intent(goal[:40])
     t0 = time.time()
     try:
-        await _adapter.run_task(goal=goal)
+        result = await _sim.parse_and_execute(goal)
+        # Cloud fallback when sim_controller can't parse / fails
+        cloud_key = os.environ.get("OPENROUTER_API_KEY", "") or os.environ.get("CACTUS_CLOUD_API_KEY", "")
+        if cloud_key and (result.action == "unknown" or (not result.success and result.action != "open_app")):
+            log.info("cloud fallback", goal=goal)
+            cloud_result = await _try_cloud(goal, cloud_key)
+            if cloud_result is not None:
+                result = cloud_result
         duration_ms = int((time.time() - t0) * 1000)
-        log.info("execute.ok", goal=goal, duration_ms=duration_ms)
-        return ExecuteResponse(goal=goal, success=True, error=None, duration_ms=duration_ms)
+        log.info("execute.done", goal=goal, action=result.action, success=result.success, duration_ms=duration_ms)
+        return ExecuteResponse(
+            goal=goal,
+            action=result.action,
+            args=result.args,
+            success=result.success,
+            output=result.output,
+            error=result.error,
+            duration_ms=duration_ms,
+        )
     except Exception as e:
-        import traceback
-        tb = traceback.format_exc()
         duration_ms = int((time.time() - t0) * 1000)
-        log.error("execute.fail", goal=goal, error=repr(e), duration_ms=duration_ms, tb=tb)
-        return ExecuteResponse(goal=goal, success=False, error=f"{repr(e)}\n{tb}", duration_ms=duration_ms)
-    finally:
-        agent_thoughts.clear_intent()
+        tb = traceback.format_exc()
+        log.error("execute.fail", goal=goal, error=repr(e), duration_ms=duration_ms)
+        return ExecuteResponse(
+            goal=goal, action="error", args={}, success=False,
+            error=f"{repr(e)}\n{tb}", duration_ms=duration_ms,
+        )
+
+
+async def _gather_visible() -> tuple[str, list[str]]:
+    """Take screenshot + collect visible interactive elements. Returns (path, list)."""
+    assert _sim is not None
+    shot = await _sim._screenshot()
+    if not shot.success:
+        return "", []
+    nodes = _sim._flatten_ui(await _sim._ui_tree())
+    visible: list[str] = []
+    for n in nodes:
+        label = (n.get("AXLabel") or "").strip()
+        value = (n.get("AXValue") or "").strip()
+        typ = n.get("type", "")
+        if typ in ("Button", "Cell", "Link", "TextField", "SearchField", "StaticText") and (label or value):
+            visible.append(f"{typ}: {label or '(unlabeled)'}{(' = ' + value) if value and value != label else ''}")
+    return shot.output, visible
+
+
+async def _try_cloud(goal: str, api_key: str, max_steps: int = 6):
+    """Loop: ask cloud for next verb based on current screen, execute, repeat until 'done' or max_steps."""
+    if _sim is None:
+        return None
+    from bridge.sim_controller import ActionResult
+
+    last_result: ActionResult | None = None
+    for step in range(max_steps):
+        shot_path, visible = await _gather_visible()
+        if not shot_path:
+            break
+        cloud = await cactus_cloud.cloud_action(
+            transcript=goal,
+            screenshot_path=shot_path,
+            visible_elements=visible,
+            api_key=api_key,
+        )
+        if not cloud.get("ok"):
+            log.warning("cloud failed", step=step, **cloud)
+            break
+        verb = cloud["verb"]
+        log.info("cloud verb", step=step, verb=verb)
+        if verb.lower() == "done" or not verb:
+            return last_result or ActionResult(
+                action="done",
+                args={"steps": step, "raw": cloud["raw"]},
+                success=True,
+                output="cloud says done",
+            )
+        result = await _sim.parse_and_execute(verb)
+        result.args["cloud_verb"] = verb
+        result.args["cloud_step"] = step
+        last_result = result
+        if not result.success:
+            return result
+        # tiny pause for UI to settle
+        await asyncio.sleep(0.6)
+    return last_result
 
 
 def main() -> None:

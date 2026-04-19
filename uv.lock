@@ -3291,6 +3291,7 @@ version = "0.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
+    { name = "fb-idb" },
     { name = "httpx" },
     { name = "minitap-mobile-use" },
     { name = "pydantic-settings" },
@@ -3310,6 +3311,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
+    { name = "fb-idb", specifier = ">=1.1.7" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "minitap-mobile-use", specifier = ">=0.5" },
     { name = "pydantic-settings", specifier = ">=2.6" },

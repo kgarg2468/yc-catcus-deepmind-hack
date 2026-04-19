@@ -13,3 +13,23 @@ __pycache__/
 
 .DS_Store
 bridge/wda_proxy/.env.local
+
+# Claude Code workspace
+.claude/
+
+# iOS / Xcode build artifacts
+ios-app/build/
+ios-app/build-device/
+ios-app/CactusRouter/build/
+ios-app/CactusRouter/CactusRouter.xcodeproj/xcuserdata/
+ios-app/CactusRouter/CactusRouter.xcodeproj/project.xcworkspace/xcuserdata/
+
+# xcodegen-generated project (regenerate via `xcodegen generate`)
+ios-app/Wooly.xcodeproj/
+
+# Pi engine local state
+pi-engine/models_cache/
+pi-engine/.cache/
+
+# Pocket / cache dirs
+Pocket/

@@ -31,21 +31,25 @@ public actor CactusWhisper {
 
     /// Transcribe 16 kHz mono Int16 PCM.
     public func transcribe(pcm: Data, language: String? = nil) throws -> String {
+        let raw = try transcribeRaw(pcm: pcm, language: language)
+        return Self.parseText(raw)
+    }
+
+    /// Returns the raw JSON string from `cactusTranscribe` for diagnostics.
+    public func transcribeRaw(pcm: Data, language: String? = nil) throws -> String {
         guard let h = handle else { throw Err.notLoaded }
         var opts: String? = nil
         if let language {
             opts = "{\"language\":\"\(language)\"}"
         }
-        let raw: String
         do {
-            raw = try cactusTranscribe(h, nil, nil, opts, nil, pcm)
+            return try cactusTranscribe(h, nil, nil, opts, nil, pcm)
         } catch {
             throw Err.underlying(cactusGetLastError())
         }
-        return Self.parseText(raw)
     }
 
-    static func parseText(_ json: String) -> String {
+    public static func parseText(_ json: String) -> String {
         guard let d = json.data(using: .utf8),
               let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any]
         else { return "" }

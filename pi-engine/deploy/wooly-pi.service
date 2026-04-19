@@ -8,7 +8,7 @@ Type=simple
 User=root
 WorkingDirectory=/opt/wooly
 Environment=PYTHONPATH=/opt/wooly:/opt/wooly/cactus/python
-EnvironmentFile=-/opt/wooly/pi-engine/.env
+EnvironmentFile=-/opt/wooly/pi_engine/.env
 ExecStart=/opt/wooly/cactus/venv/bin/python -m uvicorn pi_engine.server:app \
   --host 0.0.0.0 --port 9100 --log-level info
 Restart=on-failure

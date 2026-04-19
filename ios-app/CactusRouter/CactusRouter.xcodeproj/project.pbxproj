@@ -23,7 +23,7 @@
 		C7EF779A49ACACEC4E99EF1A /* CactusRouterApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9156C33FECCA5AB4D8EB7E73 /* CactusRouterApp.swift */; };
 		CF76FCB529639DCB63FC7357 /* Cactus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 351829994491F3D7119188E8 /* Cactus.swift */; };
 		EEC766ED998FB1A0B86928CE /* CactusAgent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 983049883E685C6304C948A2 /* CactusAgent.swift */; };
-		F0EF8D0F2910C1626FF52521 /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = 8A10D34C36728B4608838AA6 /* ZIPFoundation */; };
+		F0EF8D0F2910C1626FF52521 /* ZipArchive in Frameworks */ = {isa = PBXBuildFile; productRef = A3D38BDA7416825BF301243D /* ZipArchive */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -67,7 +67,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				6AF40B10FC4B378FB9D6D116 /* cactus-ios.xcframework in Frameworks */,
-				F0EF8D0F2910C1626FF52521 /* ZIPFoundation in Frameworks */,
+				F0EF8D0F2910C1626FF52521 /* ZipArchive in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -172,7 +172,7 @@
 			);
 			name = CactusRouter;
 			packageProductDependencies = (
-				8A10D34C36728B4608838AA6 /* ZIPFoundation */,
+				A3D38BDA7416825BF301243D /* ZipArchive */,
 			);
 			productName = CactusRouter;
 			productReference = 716E1428C9A433BBB6D8B980 /* CactusRouter.app */;
@@ -203,7 +203,7 @@
 			mainGroup = 9D92F4E2E8B27CD6DF9649D7;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				5CAAFC9ED46837840B45E271 /* XCRemoteSwiftPackageReference "ZIPFoundation" */,
+				E62904B999E5837CFC4F0A06 /* XCRemoteSwiftPackageReference "ZipArchive" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 76397CF774972909E5EDBCC1 /* Products */;
@@ -453,21 +453,21 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		5CAAFC9ED46837840B45E271 /* XCRemoteSwiftPackageReference "ZIPFoundation" */ = {
+		E62904B999E5837CFC4F0A06 /* XCRemoteSwiftPackageReference "ZipArchive" */ = {
 			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/weichsel/ZIPFoundation";
+			repositoryURL = "https://github.com/ZipArchive/ZipArchive";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 0.9.19;
+				minimumVersion = 2.5.5;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		8A10D34C36728B4608838AA6 /* ZIPFoundation */ = {
+		A3D38BDA7416825BF301243D /* ZipArchive */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 5CAAFC9ED46837840B45E271 /* XCRemoteSwiftPackageReference "ZIPFoundation" */;
-			productName = ZIPFoundation;
+			package = E62904B999E5837CFC4F0A06 /* XCRemoteSwiftPackageReference "ZipArchive" */;
+			productName = ZipArchive;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

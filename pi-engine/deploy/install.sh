@@ -8,6 +8,7 @@ SRC="$(cd "$(dirname "$0")/.." && pwd)"
 
 rsync -az --delete \
   --exclude '__pycache__' --exclude '*.pyc' --exclude 'cactus-patches' --exclude 'notes' \
+  --exclude '.env' \
   "$SRC"/ "$HOST":/opt/wooly/pi_engine/
 
 ssh "$HOST" '
