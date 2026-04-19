@@ -141,7 +141,7 @@ Wraps `cactus-ios.xcframework`. Loads `openai/whisper-small` int4.
 
 Wraps `cactus-ios.xcframework`. Loads `google/gemma-4-E2B-it` int4 (multimodal: vision + audio + tools, apple-npu optimized).
 
-- `complete(messages:, tools:, images:) async throws -> String` — calls `cactusComplete(handle, messagesJson, optionsJson, toolsJson, nil, nil)`. Images embedded in message content per Cactus Swift README (section "Usage", line 107).
+- `complete(messages:, tools:, images:) async throws -> String` — calls `cactusComplete(handle, messagesJson, optionsJson, toolsJson, nil, nil)`. Images embedded **inside message content** per Cactus Swift README → "Usage" → "Basic Completion" note (vision/audio payloads attach as `"images"` / `"audio"` arrays inside a message's content, not as a separate function argument).
 - Holds KV cache across steps for speed.
 - Destroyed on `applicationDidEnterBackground`; re-initialized warm on foreground (~400ms).
 
@@ -182,6 +182,7 @@ enum AgentResult {
     case maxStepsExceeded
     case stuck
     case cancelled
+    case timeout
     case error(String)
 }
 
@@ -217,6 +218,8 @@ actor AgentLoop {
             ]))
             trimHistory(&history, policy: policy)
 
+            // Images live inside `history` message content (Cactus vision
+            // convention). The `images:` arg stays empty here on purpose.
             let resp = try await agent.complete(
                 messages: history, tools: tools, images: [])
             let call = try ToolCallParser.parse(resp)
@@ -244,7 +247,7 @@ actor AgentLoop {
 ```json
 [
   {"name":"tap","parameters":{"x":"number","y":"number"}},
-  {"name":"tap_by_id","parameters":{"id":"string"}},
+  {"name":"tap_by_id","parameters":{"accessibility_id":"string"}},
   {"name":"swipe","parameters":{"x1":"n","y1":"n","x2":"n","y2":"n","duration_ms":"n"}},
   {"name":"type","parameters":{"text":"string"}},
   {"name":"key","parameters":{"which":{"enum":["home","back","enter","escape","volume_up","volume_down"]}}},
@@ -479,6 +482,8 @@ Same loop with `INCLUDE_SCREENSHOT=false` + `HISTORY_DROP_IMAGES_AFTER=0`. Perce
 ### 6.9 End-to-end smoke (nightly CI)
 Two simulators: one under test (iPhone app), one as action target (Contacts installed). Inject canned PCM. Assert foreground app + field contents within 20s.
 
+**CI host prerequisite:** runner must support two concurrently-booted iOS simulators (confirm with `xcrun simctl list` on the CI host before enabling this suite; default GitHub-hosted `macos-14` runners support this, but lower-tier M-series Mac minis may not).
+
 ### 6.10 Manual checklist (pre-merge, real hardware)
 Real iPhone 17 Pro + Mac + simulator:
 - [ ] Fresh pair (< 30s), model download (< 5 min on Wi-Fi).
@@ -516,7 +521,7 @@ Ship goal: ≤2× mobile-use + cloud baseline, zero cloud cost after first-run d
 - **Real-device target.** Once dev entitlements + sideloaded WDA are in scope, the same proxy shape works against a dev-signed real iPhone target (not just simulator).
 - **Android target.** Mac proxy already supports Android via mobile-use's ADB path. Just change `SIM_UDID` → ADB serial. No iPhone-side changes needed.
 - **Multi-device fleet.** iPhone paired to > 1 Mac proxy — pick device at trigger time.
-- **On-device tool-use fine-tuning.** `google/functiongemma-270m-it` (in Cactus registry) is a tool-calling fine-tune; could replace Gemma 4 E2B as a lighter option if vision turns out unnecessary in practice.
+- **On-device tool-use fine-tuning.** `google/functiongemma-270m-it` (in Cactus registry) is a tool-calling fine-tune; could replace Gemma 4 E2B as a lighter option if vision turns out unnecessary in practice. Note: its `models.json` entry is **not** flagged `"apple": true`, so this swap needs confirmation that it runs on Apple NPU before committing.
 
 ---
 
