@@ -1,0 +1,336 @@
+=== CMakeLists.txt ===
+62c62,63
+<     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=armv8.2-a+fp16+simd+dotprod+i8mm -pthread -Wall -Wextra -pedantic -O3 -Wno-missing-field-initializers")
+---
+>     # Pi 4 (Cortex-A72) baseline: ARMv8.0-a + crc + crypto. No FP16 arithmetic, no DOTPROD, no I8MM.
+>     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=armv8-a+crc+crypto -pthread -Wall -Wextra -pedantic -O3 -Wno-missing-field-initializers")
+65,67c66
+<         __ARM_FEATURE_FP16_VECTOR_ARITHMETIC=1
+<         __ARM_FEATURE_DOTPROD=1
+<         __ARM_FEATURE_MATMUL_INT8=1
+---
+>         CACTUS_FP16_EMULATE=1
+143,151c142,143
+< # I8MM support: compile kernel_i8mm.cpp with +i8mm
+< set(I8MM_MARCH_FLAG "-march=armv8.2-a+fp16+simd+dotprod+i8mm")
+< add_library(cactus_i8mm_obj OBJECT ${I8MM_SOURCE})
+< target_include_directories(cactus_i8mm_obj PRIVATE ${COMMON_INCLUDES})
+< target_compile_options(cactus_i8mm_obj PRIVATE ${I8MM_MARCH_FLAG})
+< set_target_properties(cactus_i8mm_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
+< target_compile_definitions(cactus_i8mm_obj PRIVATE CACTUS_COMPILE_I8MM __ARM_FEATURE_MATMUL_INT8=1)
+< 
+< set(EXTRA_OBJECTS $<TARGET_OBJECTS:cactus_i8mm_obj>)
+---
+> # I8MM disabled on Pi 4 (A72 lacks i8mm)
+> set(EXTRA_OBJECTS "")
+155c147
+< target_compile_definitions(cactus PRIVATE CACTUS_COMPILE_I8MM)
+---
+> # CACTUS_COMPILE_I8MM disabled on Pi 4
+164c156
+< target_compile_definitions(cactus_ffi PRIVATE CACTUS_COMPILE_I8MM)
+---
+> # CACTUS_COMPILE_I8MM disabled on Pi 4
+=== kernel/kernel_attention.cpp ===
+0a1
+> #include "kernel/kernel_fp16_compat.h"
+1016c1017
+<                 float16x8_t norm_vec = vmulq_f16(vmulq_f16(input_vec, inv_rms_vec), weight_vec);
+---
+>                 float16x8_t norm_vec = cactus_vmulq_f16(cactus_vmulq_f16(input_vec, inv_rms_vec), weight_vec);
+1024c1025
+<             float16x8_t norm_vec = vmulq_f16(vmulq_f16(input_vec, inv_rms_vec), weight_vec);
+---
+>             float16x8_t norm_vec = cactus_vmulq_f16(cactus_vmulq_f16(input_vec, inv_rms_vec), weight_vec);
+1118,1119c1119,1120
+<                     float16x8_t out_vec = vmulq_f16(vmulq_f16(vsubq_f16(input_vec, mean_vec), inv_std_vec), weight_vec);
+<                     out_vec = vaddq_f16(out_vec, bias_vec);
+---
+>                     float16x8_t out_vec = cactus_vmulq_f16(cactus_vmulq_f16(cactus_vsubq_f16(input_vec, mean_vec), inv_std_vec), weight_vec);
+>                     out_vec = cactus_vaddq_f16(out_vec, bias_vec);
+1128,1129c1129,1130
+<                 float16x8_t out_vec = vmulq_f16(vmulq_f16(vsubq_f16(input_vec, mean_vec), inv_std_vec), weight_vec);
+<                 out_vec = vaddq_f16(out_vec, bias_vec);
+---
+>                 float16x8_t out_vec = cactus_vmulq_f16(cactus_vmulq_f16(cactus_vsubq_f16(input_vec, mean_vec), inv_std_vec), weight_vec);
+>                 out_vec = cactus_vaddq_f16(out_vec, bias_vec);
+1141c1142
+<                     float16x8_t out_vec = vmulq_f16(vmulq_f16(vsubq_f16(input_vec, mean_vec), inv_std_vec), weight_vec);
+---
+>                     float16x8_t out_vec = cactus_vmulq_f16(cactus_vmulq_f16(cactus_vsubq_f16(input_vec, mean_vec), inv_std_vec), weight_vec);
+1149c1150
+<                 float16x8_t out_vec = vmulq_f16(vmulq_f16(vsubq_f16(input_vec, mean_vec), inv_std_vec), weight_vec);
+---
+>                 float16x8_t out_vec = cactus_vmulq_f16(cactus_vmulq_f16(cactus_vsubq_f16(input_vec, mean_vec), inv_std_vec), weight_vec);
+1250,1251c1251,1252
+<                         float16x8_t first_result = vfmsq_f16(vmulq_f16(x_first_half, cos_vec), x_second_half, sin_vec);
+<                         float16x8_t second_result = vfmaq_f16(vmulq_f16(x_second_half, cos_vec), x_first_half, sin_vec);
+---
+>                         float16x8_t first_result = cactus_vfmsq_f16(cactus_vmulq_f16(x_first_half, cos_vec), x_second_half, sin_vec);
+>                         float16x8_t second_result = cactus_vfmaq_f16(cactus_vmulq_f16(x_second_half, cos_vec), x_first_half, sin_vec);
+1316,1317c1317,1318
+<                         float16x8_t first_result = vfmsq_f16(vmulq_f16(x_first_half, cos_vec), x_second_half, sin_vec);
+<                         float16x8_t second_result = vfmaq_f16(vmulq_f16(x_second_half, cos_vec), x_first_half, sin_vec);
+---
+>                         float16x8_t first_result = cactus_vfmsq_f16(cactus_vmulq_f16(x_first_half, cos_vec), x_second_half, sin_vec);
+>                         float16x8_t second_result = cactus_vfmaq_f16(cactus_vmulq_f16(x_second_half, cos_vec), x_first_half, sin_vec);
+=== kernel/kernel_bilstm.cpp ===
+0a1
+> #include "kernel/kernel_fp16_compat.h"
+92c93
+<         float16x8_t c_new = vfmaq_f16(vmulq_f16(f_act, c_prev), i_act, g_act);
+---
+>         float16x8_t c_new = cactus_vfmaq_f16(cactus_vmulq_f16(f_act, c_prev), i_act, g_act);
+100c101
+<         vst1q_f16(h + i, vmulq_f16(o_act, c_tanh));
+---
+>         vst1q_f16(h + i, cactus_vmulq_f16(o_act, c_tanh));
+117,119c118,120
+<     float16x4_t s4 = vadd_f16(lo, hi);
+<     float16x4_t s2 = vadd_f16(s4, vext_f16(s4, s4, 2));
+<     float16x4_t s1 = vadd_f16(s2, vext_f16(s2, s2, 1));
+---
+>     float16x4_t s4 = cactus_vadd_f16(lo, hi);
+>     float16x4_t s2 = cactus_vadd_f16(s4, vext_f16(s4, s4, 2));
+>     float16x4_t s1 = cactus_vadd_f16(s2, vext_f16(s2, s2, 1));
+145,152c146,153
+<             a0 = vfmaq_f16(a0, xlo, vld1q_f16(w0 + k));
+<             a0 = vfmaq_f16(a0, xhi, vld1q_f16(w0 + k + 8));
+<             a1 = vfmaq_f16(a1, xlo, vld1q_f16(w1 + k));
+<             a1 = vfmaq_f16(a1, xhi, vld1q_f16(w1 + k + 8));
+<             a2 = vfmaq_f16(a2, xlo, vld1q_f16(w2 + k));
+<             a2 = vfmaq_f16(a2, xhi, vld1q_f16(w2 + k + 8));
+<             a3 = vfmaq_f16(a3, xlo, vld1q_f16(w3 + k));
+<             a3 = vfmaq_f16(a3, xhi, vld1q_f16(w3 + k + 8));
+---
+>             a0 = cactus_vfmaq_f16(a0, xlo, vld1q_f16(w0 + k));
+>             a0 = cactus_vfmaq_f16(a0, xhi, vld1q_f16(w0 + k + 8));
+>             a1 = cactus_vfmaq_f16(a1, xlo, vld1q_f16(w1 + k));
+>             a1 = cactus_vfmaq_f16(a1, xhi, vld1q_f16(w1 + k + 8));
+>             a2 = cactus_vfmaq_f16(a2, xlo, vld1q_f16(w2 + k));
+>             a2 = cactus_vfmaq_f16(a2, xhi, vld1q_f16(w2 + k + 8));
+>             a3 = cactus_vfmaq_f16(a3, xlo, vld1q_f16(w3 + k));
+>             a3 = cactus_vfmaq_f16(a3, xhi, vld1q_f16(w3 + k + 8));
+156,159c157,160
+<             a0 = vfmaq_f16(a0, xv, vld1q_f16(w0 + k));
+<             a1 = vfmaq_f16(a1, xv, vld1q_f16(w1 + k));
+<             a2 = vfmaq_f16(a2, xv, vld1q_f16(w2 + k));
+<             a3 = vfmaq_f16(a3, xv, vld1q_f16(w3 + k));
+---
+>             a0 = cactus_vfmaq_f16(a0, xv, vld1q_f16(w0 + k));
+>             a1 = cactus_vfmaq_f16(a1, xv, vld1q_f16(w1 + k));
+>             a2 = cactus_vfmaq_f16(a2, xv, vld1q_f16(w2 + k));
+>             a3 = cactus_vfmaq_f16(a3, xv, vld1q_f16(w3 + k));
+181c182
+<             acc = vfmaq_f16(acc, vld1q_f16(x + k), vld1q_f16(w + k));
+---
+>             acc = cactus_vfmaq_f16(acc, vld1q_f16(x + k), vld1q_f16(w + k));
+=== kernel/kernel_blas.cpp ===
+0a1
+> #include "kernel/kernel_fp16_compat.h"
+31,34c32,35
+<     if constexpr (Op == BroadcastOp::ADD) return vaddq_f16(a, b);
+<     else if constexpr (Op == BroadcastOp::SUB) return vsubq_f16(a, b);
+<     else if constexpr (Op == BroadcastOp::MUL) return vmulq_f16(a, b);
+<     else return vdivq_f16(a, b);
+---
+>     if constexpr (Op == BroadcastOp::ADD) return cactus_vaddq_f16(a, b);
+>     else if constexpr (Op == BroadcastOp::SUB) return cactus_vsubq_f16(a, b);
+>     else if constexpr (Op == BroadcastOp::MUL) return cactus_vmulq_f16(a, b);
+>     else return cactus_vdivq_f16(a, b);
+200,203c201,204
+<                     float16x8_t v0 = vaddq_f16(vld1q_f16(&a[i]), vld1q_f16(&b[i]));
+<                     float16x8_t v1 = vaddq_f16(vld1q_f16(&a[i + 8]), vld1q_f16(&b[i + 8]));
+<                     float16x8_t v2 = vaddq_f16(vld1q_f16(&a[i + 16]), vld1q_f16(&b[i + 16]));
+<                     float16x8_t v3 = vaddq_f16(vld1q_f16(&a[i + 24]), vld1q_f16(&b[i + 24]));
+---
+>                     float16x8_t v0 = cactus_vaddq_f16(vld1q_f16(&a[i]), vld1q_f16(&b[i]));
+>                     float16x8_t v1 = cactus_vaddq_f16(vld1q_f16(&a[i + 8]), vld1q_f16(&b[i + 8]));
+>                     float16x8_t v2 = cactus_vaddq_f16(vld1q_f16(&a[i + 16]), vld1q_f16(&b[i + 16]));
+>                     float16x8_t v3 = cactus_vaddq_f16(vld1q_f16(&a[i + 24]), vld1q_f16(&b[i + 24]));
+210c211
+<                     stream_store_f16x8(&output[i], vaddq_f16(vld1q_f16(&a[i]), vld1q_f16(&b[i])));
+---
+>                     stream_store_f16x8(&output[i], cactus_vaddq_f16(vld1q_f16(&a[i]), vld1q_f16(&b[i])));
+214c215
+<                     vst1q_f16(&output[i], vaddq_f16(vld1q_f16(&a[i]), vld1q_f16(&b[i])));
+---
+>                     vst1q_f16(&output[i], cactus_vaddq_f16(vld1q_f16(&a[i]), vld1q_f16(&b[i])));
+275c276
+<                     stream_store_f16x8(&output[i], vsubq_f16(a_vec, b_vec));
+---
+>                     stream_store_f16x8(&output[i], cactus_vsubq_f16(a_vec, b_vec));
+281c282
+<                     vst1q_f16(&output[i], vsubq_f16(a_vec, b_vec));
+---
+>                     vst1q_f16(&output[i], cactus_vsubq_f16(a_vec, b_vec));
+302c303
+<                     stream_store_f16x8(&output[i], vmulq_f16(a_vec, b_vec));
+---
+>                     stream_store_f16x8(&output[i], cactus_vmulq_f16(a_vec, b_vec));
+308c309
+<                     vst1q_f16(&output[i], vmulq_f16(a_vec, b_vec));
+---
+>                     vst1q_f16(&output[i], cactus_vmulq_f16(a_vec, b_vec));
+354c355
+<                     stream_store_f16x8(&output[i], vdivq_f16(a_vec, b_vec));
+---
+>                     stream_store_f16x8(&output[i], cactus_vdivq_f16(a_vec, b_vec));
+360c361
+<                     vst1q_f16(&output[i], vdivq_f16(a_vec, b_vec));
+---
+>                     vst1q_f16(&output[i], cactus_vdivq_f16(a_vec, b_vec));
+=== kernel/kernel_conv.cpp ===
+0a1
+> #include "kernel/kernel_fp16_compat.h"
+44c45
+<                     acc = vfmaq_f16(acc, input_vec, weight_vec);
+---
+>                     acc = cactus_vfmaq_f16(acc, input_vec, weight_vec);
+764,766c765,767
+<                 float16x8_t result = vfmaq_f16(
+<                     vfmaq_f16(
+<                         vfmaq_f16(vdupq_n_f16(0.0f), v00, vdupq_n_f16(w00)),
+---
+>                 float16x8_t result = cactus_vfmaq_f16(
+>                     cactus_vfmaq_f16(
+>                         cactus_vfmaq_f16(vdupq_n_f16(0.0f), v00, vdupq_n_f16(w00)),
+769c770
+<                 result = vfmaq_f16(result, v11, vdupq_n_f16(w11));
+---
+>                 result = cactus_vfmaq_f16(result, v11, vdupq_n_f16(w11));
+=== kernel/kernel_lstm.cpp ===
+0a1
+> #include "kernel/kernel_fp16_compat.h"
+41c42
+<                     float16x8_t i_gate = vaddq_f16(vaddq_f16(vld1q_f16(&gates_ih[gate_offset + h]),
+---
+>                     float16x8_t i_gate = cactus_vaddq_f16(cactus_vaddq_f16(vld1q_f16(&gates_ih[gate_offset + h]),
+43c44
+<                                                    vaddq_f16(vld1q_f16(&bias_ih[h]),
+---
+>                                                    cactus_vaddq_f16(vld1q_f16(&bias_ih[h]),
+46c47
+<                     float16x8_t f_gate = vaddq_f16(vaddq_f16(vld1q_f16(&gates_ih[gate_offset + hidden_size + h]),
+---
+>                     float16x8_t f_gate = cactus_vaddq_f16(cactus_vaddq_f16(vld1q_f16(&gates_ih[gate_offset + hidden_size + h]),
+48c49
+<                                                    vaddq_f16(vld1q_f16(&bias_ih[hidden_size + h]),
+---
+>                                                    cactus_vaddq_f16(vld1q_f16(&bias_ih[hidden_size + h]),
+51c52
+<                     float16x8_t g_gate = vaddq_f16(vaddq_f16(vld1q_f16(&gates_ih[gate_offset + 2 * hidden_size + h]),
+---
+>                     float16x8_t g_gate = cactus_vaddq_f16(cactus_vaddq_f16(vld1q_f16(&gates_ih[gate_offset + 2 * hidden_size + h]),
+53c54
+<                                                    vaddq_f16(vld1q_f16(&bias_ih[2 * hidden_size + h]),
+---
+>                                                    cactus_vaddq_f16(vld1q_f16(&bias_ih[2 * hidden_size + h]),
+56c57
+<                     float16x8_t o_gate = vaddq_f16(vaddq_f16(vld1q_f16(&gates_ih[gate_offset + 3 * hidden_size + h]),
+---
+>                     float16x8_t o_gate = cactus_vaddq_f16(cactus_vaddq_f16(vld1q_f16(&gates_ih[gate_offset + 3 * hidden_size + h]),
+58c59
+<                                                    vaddq_f16(vld1q_f16(&bias_ih[3 * hidden_size + h]),
+---
+>                                                    cactus_vaddq_f16(vld1q_f16(&bias_ih[3 * hidden_size + h]),
+82c83
+<                     float16x8_t c_update = vfmaq_f16(vmulq_f16(f_act, c_prev_vec), i_act, g_act);
+---
+>                     float16x8_t c_update = cactus_vfmaq_f16(cactus_vmulq_f16(f_act, c_prev_vec), i_act, g_act);
+89c90
+<                     vst1q_f16(&h_new[hidden_offset + h], vmulq_f16(o_act, c_tanh));
+---
+>                     vst1q_f16(&h_new[hidden_offset + h], cactus_vmulq_f16(o_act, c_tanh));
+=== kernel/kernel_matmul.cpp ===
+0a1
+> #include "kernel/kernel_fp16_compat.h"
+70,72c71,73
+<     float16x4_t sum4 = vadd_f16(lo, hi);
+<     float16x4_t sum2 = vadd_f16(sum4, vext_f16(sum4, sum4, 2));
+<     float16x4_t sum1 = vadd_f16(sum2, vext_f16(sum2, sum2, 1));
+---
+>     float16x4_t sum4 = cactus_vadd_f16(lo, hi);
+>     float16x4_t sum2 = cactus_vadd_f16(sum4, vext_f16(sum4, sum4, 2));
+>     float16x4_t sum1 = cactus_vadd_f16(sum2, vext_f16(sum2, sum2, 1));
+116,123c117,124
+<                     acc[0][ni] = vfmaq_f16(acc[0][ni], a0_lo, b_lo);
+<                     acc[0][ni] = vfmaq_f16(acc[0][ni], a0_hi, b_hi);
+<                     acc[1][ni] = vfmaq_f16(acc[1][ni], a1_lo, b_lo);
+<                     acc[1][ni] = vfmaq_f16(acc[1][ni], a1_hi, b_hi);
+<                     acc[2][ni] = vfmaq_f16(acc[2][ni], a2_lo, b_lo);
+<                     acc[2][ni] = vfmaq_f16(acc[2][ni], a2_hi, b_hi);
+<                     acc[3][ni] = vfmaq_f16(acc[3][ni], a3_lo, b_lo);
+<                     acc[3][ni] = vfmaq_f16(acc[3][ni], a3_hi, b_hi);
+---
+>                     acc[0][ni] = cactus_vfmaq_f16(acc[0][ni], a0_lo, b_lo);
+>                     acc[0][ni] = cactus_vfmaq_f16(acc[0][ni], a0_hi, b_hi);
+>                     acc[1][ni] = cactus_vfmaq_f16(acc[1][ni], a1_lo, b_lo);
+>                     acc[1][ni] = cactus_vfmaq_f16(acc[1][ni], a1_hi, b_hi);
+>                     acc[2][ni] = cactus_vfmaq_f16(acc[2][ni], a2_lo, b_lo);
+>                     acc[2][ni] = cactus_vfmaq_f16(acc[2][ni], a2_hi, b_hi);
+>                     acc[3][ni] = cactus_vfmaq_f16(acc[3][ni], a3_lo, b_lo);
+>                     acc[3][ni] = cactus_vfmaq_f16(acc[3][ni], a3_hi, b_hi);
+135,138c136,139
+<                     acc[0][ni] = vfmaq_f16(acc[0][ni], a0_v, b_v);
+<                     acc[1][ni] = vfmaq_f16(acc[1][ni], a1_v, b_v);
+<                     acc[2][ni] = vfmaq_f16(acc[2][ni], a2_v, b_v);
+<                     acc[3][ni] = vfmaq_f16(acc[3][ni], a3_v, b_v);
+---
+>                     acc[0][ni] = cactus_vfmaq_f16(acc[0][ni], a0_v, b_v);
+>                     acc[1][ni] = cactus_vfmaq_f16(acc[1][ni], a1_v, b_v);
+>                     acc[2][ni] = cactus_vfmaq_f16(acc[2][ni], a2_v, b_v);
+>                     acc[3][ni] = cactus_vfmaq_f16(acc[3][ni], a3_v, b_v);
+=== kernel/kernel_nn.cpp ===
+0a1
+> #include "kernel/kernel_fp16_compat.h"
+491c492
+<             float16x8_t result = vmulq_f16(exp_vec, inv_sum_vec_f16);
+---
+>             float16x8_t result = cactus_vmulq_f16(exp_vec, inv_sum_vec_f16);
+759c760
+<             float16x8_t scaled = vmulq_f16(logits_vec, inv_temp_vec);
+---
+>             float16x8_t scaled = cactus_vmulq_f16(logits_vec, inv_temp_vec);
+=== kernel/kernel_reduce.cpp ===
+0a1
+> #include "kernel/kernel_fp16_compat.h"
+179c180
+<                 acc = vminq_f16(acc, vld1q_f16(&data[i]));
+---
+>                 acc = cactus_vminq_f16(acc, vld1q_f16(&data[i]));
+197c198
+<         [](float16x8_t a, float16x8_t b) { return vminq_f16(a, b); },
+---
+>         [](float16x8_t a, float16x8_t b) { return cactus_vminq_f16(a, b); },
+209c210
+<                 acc = vmaxq_f16(acc, vld1q_f16(&data[i]));
+---
+>                 acc = cactus_vmaxq_f16(acc, vld1q_f16(&data[i]));
+227c228
+<         [](float16x8_t a, float16x8_t b) { return vmaxq_f16(a, b); },
+---
+>         [](float16x8_t a, float16x8_t b) { return cactus_vmaxq_f16(a, b); },
+=== kernel/kernel_scalar.cpp ===
+0a1
+> #include "kernel/kernel_fp16_compat.h"
+15c16
+<                 [sv](float16x8_t v) { return vaddq_f16(v, sv); },
+---
+>                 [sv](float16x8_t v) { return cactus_vaddq_f16(v, sv); },
+23c24
+<                 [sv](float16x8_t v) { return vsubq_f16(v, sv); },
+---
+>                 [sv](float16x8_t v) { return cactus_vsubq_f16(v, sv); },
+31c32
+<                 [sv](float16x8_t v) { return vmulq_f16(v, sv); },
+---
+>                 [sv](float16x8_t v) { return cactus_vmulq_f16(v, sv); },
+39c40
+<                 [sv](float16x8_t v) { return vdivq_f16(v, sv); },
+---
+>                 [sv](float16x8_t v) { return cactus_vdivq_f16(v, sv); },
+46c47
+<                 [](float16x8_t v) { return vabsq_f16(v); },
+---
+>                 [](float16x8_t v) { return cactus_vabsq_f16(v); },

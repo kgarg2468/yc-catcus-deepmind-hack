@@ -1,0 +1,32 @@
+62c62,63
+<     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=armv8.2-a+fp16+simd+dotprod+i8mm -pthread -Wall -Wextra -pedantic -O3 -Wno-missing-field-initializers")
+---
+>     # Pi 4 (Cortex-A72) baseline: ARMv8.0-a + crc + crypto. No FP16 arithmetic, no DOTPROD, no I8MM.
+>     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=armv8-a+crc+crypto -mcpu=cortex-a72 -mtune=cortex-a72 -funroll-loops -pthread -Wall -Wextra -pedantic -O3 -Wno-missing-field-initializers")
+65,67c66
+<         __ARM_FEATURE_FP16_VECTOR_ARITHMETIC=1
+<         __ARM_FEATURE_DOTPROD=1
+<         __ARM_FEATURE_MATMUL_INT8=1
+---
+>         CACTUS_FP16_EMULATE=1
+143,151c142,143
+< # I8MM support: compile kernel_i8mm.cpp with +i8mm
+< set(I8MM_MARCH_FLAG "-march=armv8.2-a+fp16+simd+dotprod+i8mm")
+< add_library(cactus_i8mm_obj OBJECT ${I8MM_SOURCE})
+< target_include_directories(cactus_i8mm_obj PRIVATE ${COMMON_INCLUDES})
+< target_compile_options(cactus_i8mm_obj PRIVATE ${I8MM_MARCH_FLAG})
+< set_target_properties(cactus_i8mm_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
+< target_compile_definitions(cactus_i8mm_obj PRIVATE CACTUS_COMPILE_I8MM __ARM_FEATURE_MATMUL_INT8=1)
+< 
+< set(EXTRA_OBJECTS $<TARGET_OBJECTS:cactus_i8mm_obj>)
+---
+> # I8MM disabled on Pi 4 (A72 lacks i8mm)
+> set(EXTRA_OBJECTS "")
+155c147
+< target_compile_definitions(cactus PRIVATE CACTUS_COMPILE_I8MM)
+---
+> # CACTUS_COMPILE_I8MM disabled on Pi 4
+164c156
+< target_compile_definitions(cactus_ffi PRIVATE CACTUS_COMPILE_I8MM)
+---
+> # CACTUS_COMPILE_I8MM disabled on Pi 4

@@ -1,0 +1,19 @@
+[Unit]
+Description=wooly pi-engine (Cactus voice-intent server)
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/wooly
+Environment=PYTHONPATH=/opt/wooly:/opt/wooly/cactus/python
+EnvironmentFile=-/opt/wooly/pi_engine/.env
+ExecStart=/opt/wooly/cactus/venv/bin/python -m uvicorn pi_engine.server:app \
+  --host 0.0.0.0 --port 9100 --log-level info
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
