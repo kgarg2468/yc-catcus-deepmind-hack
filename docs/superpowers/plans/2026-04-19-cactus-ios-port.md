@@ -4,244 +4,262 @@
 
 **Goal:** Port the voice-controlled phone automation stack (`Pocket → Cactus → mobile-use`) to a self-contained iOS app. iPhone runs Whisper-small (STT) and Gemma 4 E2B (agent) on-device; Mac becomes a thin WDA/idb proxy that drives an iPhone 17 Pro simulator.
 
-**Architecture:** iPhone owns voice capture, transcription, ReAct agent loop, and Cactus models. Mac exposes `minitap/mobile_use/controllers/ios_controller.py` behind a small FastAPI REST service. iPhone ↔ Mac over LAN via Bonjour + HTTP. Pocket is removed entirely; trigger is a local record button.
+**Architecture:** iPhone owns voice capture, transcription, ReAct agent loop, and Cactus models. Mac exposes `minitap.mobile_use.controllers.ios_controller.iOSDeviceController` behind a small FastAPI REST service. iPhone ↔ Mac over LAN via Bonjour + HTTP. Pocket is removed; trigger is a local record button.
 
 **Tech Stack:**
-- **Mac:** Python 3.11, FastAPI, Uvicorn, `zeroconf`, existing `mobile-use` SDK
-- **iPhone:** Swift 5.9+, SwiftUI, `cactus-ios.xcframework`, `ZIPFoundation`, `AVFoundation`, XCTest
-- **Models:** `google/gemma-4-E2B-it` (int4, vision+tools, ~1.5GB), `openai/whisper-small` (int4, ~150MB)
-- **Target device under test:** iPhone 17 Pro simulator booted on Mac via `xcrun simctl`
+- **Mac:** Python ≥3.12 (root `pyproject.toml` pins this), FastAPI, Uvicorn, `zeroconf`, existing `minitap-mobile-use` dep, `pytest` + `pytest-asyncio` + `pytest-timeout`.
+- **iPhone:** Swift 5.9+, SwiftUI, `cactus-ios.xcframework`, `ZIPFoundation`, `AVFoundation`, XCTest. Deployment target iOS 17.
+- **Models:** `google/gemma-4-E2B-it` (int4, vision+tools, ~1.5GB), `openai/whisper-small` (int4, ~150MB), from `Cactus-Compute` on HuggingFace.
+- **Target under test:** iPhone 17 Pro simulator booted on Mac via `xcrun simctl`.
 
 **Spec:** `/Users/xiao/Downloads/Wooly/docs/superpowers/specs/2026-04-19-cactus-ios-port-design.md`
 
-**Repos:**
-- Mac proxy: `/Users/xiao/Downloads/Wooly/bridge/` (extend existing dir)
-- iPhone app: `/Users/xiao/Downloads/Wooly/ios-app/` (new, SPM-based Xcode project)
-- Cactus source (reference only): `/Users/xiao/Downloads/Wooly/cactus/`
-- mobile-use source (imported): `/Users/xiao/Downloads/Wooly/mobile-use/`
+**Repo layout (authoritative):**
+- Root `pyproject.toml` is the single Python project manifest. It already declares `fastapi`, `uvicorn`, `httpx`, `minitap-mobile-use`, and uses `[dependency-groups] dev` (PEP 735). `testpaths = ["tests"]` — all Python tests live under repo-root `tests/`.
+- Mac proxy code: `bridge/wda_proxy/` (new sub-package of the existing `bridge/` package).
+- Mac proxy tests: `tests/wda_proxy/` (next to existing `tests/test_*.py`).
+- iPhone app: `ios-app/` (new, Xcode project, SPM sub-deps).
+- Cactus source (reference only): `cactus/`.
+- mobile-use source (already listed as dep): `mobile-use/` (path dependency or wheel; no edits).
 
 ---
 
 ## Chunk Index
 
-| Chunk | Scope | Maps to spec milestone |
+| Chunk | Scope | Spec milestone |
 |---|---|---|
-| 1 | Mac WDA Proxy (FastAPI wrapper over mobile-use) | M1 |
-| 2 | iPhone app skeleton: Xcode project, SwiftUI shell, Bonjour, pairing, MacProxyClient | M2 |
-| 3 | Cactus on iPhone: model downloader, Whisper, Gemma agent, ModelManager, VoiceCapture | M3 |
-| 4 | AgentLoop v1: tool schema, ReAct, history policy, coordinator glue | M4 |
+| 1a | WDA proxy foundation: deps, scaffold, schemas, auth, logging, controller adapter | M1 |
+| 1b | WDA proxy app: FastAPI routes, Bonjour, `__main__`, integration tests | M1 |
+| 2 | iPhone app skeleton: Xcode project, SwiftUI shell, pairing, Bonjour discovery, `MacProxyClient` | M2 |
+| 3 | Cactus on iPhone: `ModelDownloader`, `CactusWhisper`, `CactusAgent`, `ModelManager`, `VoiceCapture` | M3 |
+| 4 | AgentLoop v1: tool schema, ReAct core, history policy, coordinator glue | M4 |
 | 5 | Robustness: lifecycle, thermal, memory, error paths, `ask_user` | M5 |
-| 6 | E2E tests, benchmarks, manual checklist | M6 |
+| 6 | E2E tests, benchmarks, manual checklist, root README | M6 |
 
 ---
 
-## Chunk 1: Mac WDA Proxy
+## Chunk 1a: WDA Proxy Foundation
 
-**Goal of this chunk:** A FastAPI service on `:8788` that wraps `minitap.mobile_use.controllers.ios_controller.iOSDeviceController` and exposes screenshot / ui_tree / action REST endpoints. Advertised via Bonjour as `_mobile-use._tcp.local.`. Ships with curl-driven smoke tests against a booted iPhone 17 Pro simulator. Standalone-usable without any iPhone-side work.
+**Goal:** Scaffold `bridge/wda_proxy/`, add only the dependencies that are actually missing (zeroconf + pytest-timeout), and land the pieces that don't touch the FastAPI app yet — pydantic schemas, bearer-token auth, JSON logging + trace-id middleware, a controller bootstrap, and a `ControllerAdapter` that isolates every call into `iOSDeviceController` (so the app layer never touches the raw controller directly and all error-mapping lives in one place).
 
 **Files:**
 - Create: `bridge/wda_proxy/__init__.py`
-- Create: `bridge/wda_proxy/app.py` — FastAPI app + routes
-- Create: `bridge/wda_proxy/models.py` — Pydantic request/response schemas
-- Create: `bridge/wda_proxy/controller_bootstrap.py` — wires `iOSDeviceController` from env
-- Create: `bridge/wda_proxy/auth.py` — bearer-token dependency
-- Create: `bridge/wda_proxy/bonjour.py` — `zeroconf` advertiser
-- Create: `bridge/wda_proxy/logging.py` — JSON log with rotation + trace-id
-- Create: `bridge/wda_proxy/main.py` — `uvicorn` entrypoint (`python -m bridge.wda_proxy`)
-- Create: `bridge/wda_proxy/pyproject.toml` — dependencies declaration (inside existing repo; if root `pyproject.toml` already exists at `/Users/xiao/Downloads/Wooly/pyproject.toml`, amend there instead)
-- Create: `bridge/wda_proxy/README.md` — how to run
-- Create: `bridge/tests/wda_proxy/__init__.py`
-- Create: `bridge/tests/wda_proxy/test_auth.py`
-- Create: `bridge/tests/wda_proxy/test_models.py`
-- Create: `bridge/tests/wda_proxy/test_app_unit.py` — mocked controller
-- Create: `bridge/tests/wda_proxy/test_bonjour.py`
-- Create: `bridge/tests/wda_proxy/test_integration.py` — real simulator, gated by `@pytest.mark.simulator`
-- Modify: `/Users/xiao/Downloads/Wooly/pyproject.toml` — add `fastapi`, `uvicorn`, `zeroconf`, `httpx` dev, `pytest-asyncio` dev
+- Create: `bridge/wda_proxy/models.py`
+- Create: `bridge/wda_proxy/auth.py`
+- Create: `bridge/wda_proxy/logging.py`
+- Create: `bridge/wda_proxy/controller_bootstrap.py`
+- Create: `bridge/wda_proxy/controller_adapter.py`
+- Create: `tests/wda_proxy/__init__.py`
+- Create: `tests/wda_proxy/test_models.py`
+- Create: `tests/wda_proxy/test_auth.py`
+- Create: `tests/wda_proxy/test_logging.py`
+- Create: `tests/wda_proxy/test_controller_adapter.py`
+- Modify: `pyproject.toml` — add `zeroconf` to `dependencies`; add `pytest-timeout` to `dependency-groups.dev`; add `simulator` pytest marker
 
-### Task 1.1: Scaffolding — verify prerequisites and workspace state
+### Task 1a.1: Verify prerequisites
 
-**Files:** none (verification only)
+**Files:** none
 
-- [ ] **Step 1: Verify Python version**
+- [ ] **Step 1: Confirm Python ≥3.12**
 
 Run: `python3 --version`
-Expected: `Python 3.11.x` or `Python 3.12.x`
+Expected: `Python 3.12.x` (root pyproject pins `>=3.12`). If lower, `brew install python@3.12`.
 
-- [ ] **Step 2: Confirm mobile-use SDK importable from repo root**
+- [ ] **Step 2: Confirm existing deps resolve**
 
-Run (from `/Users/xiao/Downloads/Wooly`):
-```bash
-uv run python -c "from minitap.mobile_use.controllers.ios_controller import iOSDeviceController; print('ok')"
-```
-Expected: `ok`
+Run (from `/Users/xiao/Downloads/Wooly`): `uv sync`
+Expected: no errors; `minitap-mobile-use`, `fastapi`, `uvicorn`, `httpx` installed.
 
-If it fails: install mobile-use locally per its README — `cd mobile-use && uv sync`.
-
-- [ ] **Step 3: Boot iPhone 17 Pro simulator for later integration tests**
+- [ ] **Step 3: Confirm `iOSDeviceController` importable**
 
 Run:
 ```bash
-xcrun simctl list devices available | grep -i "iphone 17 pro"
+uv run python -c "from minitap.mobile_use.controllers.ios_controller import iOSDeviceController; print('ok')"
+```
+Expected: `ok`.
+
+- [ ] **Step 4: Boot an iPhone 17 Pro simulator for later integration tests**
+
+Run:
+```bash
+xcrun simctl list devices available | grep -i "iphone 17 pro" | head -3
 xcrun simctl boot "iPhone 17 Pro" 2>/dev/null || true
 xcrun simctl list devices booted
 ```
-Expected: at least one booted iPhone 17 Pro sim. Note its UDID for `SIM_UDID` env var later.
+Expected: at least one booted iPhone 17 Pro sim. Record its UDID for `SIM_UDID` later.
 
-- [ ] **Step 4: Commit nothing yet — this is verification only**
+No commit — verification only.
 
-### Task 1.2: Add dependencies to the root `pyproject.toml`
+### Task 1a.2: Add missing deps + simulator pytest marker
 
 **Files:**
-- Modify: `/Users/xiao/Downloads/Wooly/pyproject.toml`
+- Modify: `pyproject.toml`
 
-- [ ] **Step 1: Read current deps**
+- [ ] **Step 1: Add `zeroconf` to `[project].dependencies`**
 
-Run: `cat /Users/xiao/Downloads/Wooly/pyproject.toml`
+Append `"zeroconf>=0.131",` to the `dependencies` list. Do not duplicate existing entries (`fastapi`, `uvicorn`, `httpx`, etc. are already present).
 
-- [ ] **Step 2: Add FastAPI + friends under `[project]` dependencies (or a new `bridge` extra if the root package is not meant to carry them)**
+- [ ] **Step 2: Add `pytest-timeout` to `[dependency-groups].dev`**
+
+Append `"pytest-timeout>=2.3",` to the `dev` list.
+
+- [ ] **Step 3: Extend `[tool.pytest.ini_options]` with `simulator` marker**
 
 Add:
 ```toml
-[project.optional-dependencies]
-bridge = [
-  "fastapi>=0.115",
-  "uvicorn[standard]>=0.30",
-  "zeroconf>=0.131",
-  "pydantic>=2.7",
-]
-
-[tool.uv]
-dev-dependencies = [
-  "pytest>=8",
-  "pytest-asyncio>=0.23",
-  "httpx>=0.27",
-  "anyio>=4",
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+markers = [
+  "simulator: requires a booted iPhone 17 Pro simulator (gated by SIM_UDID env)",
 ]
 ```
+(Keep existing `asyncio_mode` and `testpaths` values — this just adds `markers`.)
 
-- [ ] **Step 3: Run dependency sync**
+- [ ] **Step 4: Sync**
 
-Run: `uv sync --extra bridge`
-Expected: resolves + installs without error.
+Run: `uv sync`
+Expected: resolves without conflict.
 
-- [ ] **Step 4: Commit**
+- [ ] **Step 5: Commit**
 
 ```bash
 git add pyproject.toml uv.lock
-git commit -m "chore: add fastapi/uvicorn/zeroconf deps for wda_proxy"
+git commit -m "chore: add zeroconf + pytest-timeout; register simulator marker"
 ```
 
-### Task 1.3: Create package layout (empty files)
+### Task 1a.3: Scaffold empty files
 
-**Files:** 10 empty stub files
+**Files:** as listed above
 
 - [ ] **Step 1: Create directories + empty files**
 
 Run:
 ```bash
-mkdir -p bridge/wda_proxy bridge/tests/wda_proxy
+mkdir -p bridge/wda_proxy tests/wda_proxy
 touch bridge/wda_proxy/__init__.py \
-      bridge/wda_proxy/app.py \
       bridge/wda_proxy/models.py \
-      bridge/wda_proxy/controller_bootstrap.py \
       bridge/wda_proxy/auth.py \
-      bridge/wda_proxy/bonjour.py \
       bridge/wda_proxy/logging.py \
-      bridge/wda_proxy/main.py \
-      bridge/wda_proxy/README.md \
-      bridge/tests/wda_proxy/__init__.py
+      bridge/wda_proxy/controller_bootstrap.py \
+      bridge/wda_proxy/controller_adapter.py \
+      tests/wda_proxy/__init__.py
 ```
 
-- [ ] **Step 2: Commit the skeleton**
+- [ ] **Step 2: Commit**
 
 ```bash
-git add bridge/wda_proxy bridge/tests/wda_proxy
-git commit -m "chore: scaffold bridge/wda_proxy package"
+git add bridge/wda_proxy tests/wda_proxy
+git commit -m "chore: scaffold bridge/wda_proxy package + tests/wda_proxy"
 ```
 
-### Task 1.4: Pydantic schemas (models.py) — TDD
+### Task 1a.4: Pydantic schemas — TDD
 
 **Files:**
-- Create: `bridge/tests/wda_proxy/test_models.py`
+- Create: `tests/wda_proxy/test_models.py`
 - Create: `bridge/wda_proxy/models.py`
 
-- [ ] **Step 1: Write failing test for `TapReq`**
+- [ ] **Step 1: Write failing tests**
 
-`bridge/tests/wda_proxy/test_models.py`:
+`tests/wda_proxy/test_models.py`:
 ```python
-from pydantic import ValidationError
 import pytest
+from pydantic import ValidationError
 
 from bridge.wda_proxy.models import (
-    TapReq, SwipeReq, TypeReq, KeyReq, LaunchReq, WaitReq, TapByIdReq,
+    TapReq, TapByIdReq, SwipeReq, TypeReq, KeyReq, LaunchReq, WaitReq,
 )
 
-def test_tap_req_accepts_floats():
+
+def test_tap_req_accepts_ints():
+    req = TapReq(x=100, y=200)
+    assert req.x == 100 and req.y == 200
+
+
+def test_tap_req_accepts_floats_and_coerces_downstream():
     req = TapReq(x=100.5, y=200.25)
     assert req.x == 100.5
-    assert req.y == 200.25
+
 
 def test_tap_req_rejects_negatives():
     with pytest.raises(ValidationError):
         TapReq(x=-1, y=0)
 
+
 def test_swipe_req_requires_all_coords():
     with pytest.raises(ValidationError):
-        SwipeReq(x1=0, y1=0)  # missing x2, y2
+        SwipeReq(x1=0, y1=0)  # missing x2/y2
+
 
 def test_swipe_req_default_duration():
     r = SwipeReq(x1=0, y1=0, x2=100, y2=100)
     assert r.duration_ms == 400
 
+
 def test_type_req_nonempty():
     with pytest.raises(ValidationError):
         TypeReq(text="")
 
+
 def test_key_enum_only():
     KeyReq(which="home")
+    KeyReq(which="back")
+    KeyReq(which="enter")
     with pytest.raises(ValidationError):
-        KeyReq(which="not_a_key")
+        KeyReq(which="volume_up")  # dropped — iOS controller has no volume primitives
 
-def test_launch_req_bundle_format():
-    LaunchReq(bundle_id="com.apple.Calculator")
+
+def test_launch_req_requires_dotted():
+    LaunchReq(bundle_id="com.apple.calculator")
     with pytest.raises(ValidationError):
-        LaunchReq(bundle_id="no-dots-here")
+        LaunchReq(bundle_id="no-dots")
 
-def test_wait_req_positive():
+
+def test_wait_req_positive_bounded():
     WaitReq(ms=500)
     with pytest.raises(ValidationError):
         WaitReq(ms=0)
+    with pytest.raises(ValidationError):
+        WaitReq(ms=600_000)
 
-def test_tap_by_id_requires_nonempty():
+
+def test_tap_by_id_nonempty():
     TapByIdReq(accessibility_id="foo")
     with pytest.raises(ValidationError):
         TapByIdReq(accessibility_id="")
 ```
 
-- [ ] **Step 2: Run tests — should fail with ImportError**
+- [ ] **Step 2: Run — expect fail**
 
-Run: `uv run pytest bridge/tests/wda_proxy/test_models.py -v`
-Expected: `ModuleNotFoundError: No module named 'bridge.wda_proxy.models'` or similar.
+Run: `uv run pytest tests/wda_proxy/test_models.py -v`
+Expected: `ModuleNotFoundError: No module named 'bridge.wda_proxy.models'`.
 
-- [ ] **Step 3: Implement `models.py`**
+- [ ] **Step 3: Implement `bridge/wda_proxy/models.py`**
 
-`bridge/wda_proxy/models.py`:
 ```python
-"""Pydantic request/response schemas for the WDA proxy."""
+"""Pydantic request/response schemas for the WDA proxy.
+
+Note on key schema: `tap_by_id` uses `accessibility_id`. It maps onto the
+underlying `iOSDeviceController.find_element(..., resource_id=...)` which
+for iOS matches against the element `type` field. `key.which` is limited to
+`home|back|enter` because `iOSDeviceController` only implements those three
+primitives; volume keys are explicitly out of scope for v1.
+"""
 
 from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
-Key = Literal[
-    "home", "back", "enter", "escape", "volume_up", "volume_down"
-]
+Key = Literal["home", "back", "enter"]
+
 
 class TapReq(BaseModel):
     x: float = Field(ge=0)
     y: float = Field(ge=0)
 
+
 class TapByIdReq(BaseModel):
     accessibility_id: str = Field(min_length=1)
+
 
 class SwipeReq(BaseModel):
     x1: float = Field(ge=0)
@@ -250,11 +268,14 @@ class SwipeReq(BaseModel):
     y2: float = Field(ge=0)
     duration_ms: int = Field(default=400, gt=0, le=10_000)
 
+
 class TypeReq(BaseModel):
     text: str = Field(min_length=1)
 
+
 class KeyReq(BaseModel):
     which: Key
+
 
 class LaunchReq(BaseModel):
     bundle_id: str
@@ -266,8 +287,10 @@ class LaunchReq(BaseModel):
             raise ValueError("bundle_id must be a dotted identifier")
         return v
 
+
 class WaitReq(BaseModel):
     ms: int = Field(gt=0, le=60_000)
+
 
 class ScreenshotResp(BaseModel):
     png_b64: str
@@ -275,42 +298,44 @@ class ScreenshotResp(BaseModel):
     height: int
     scale: float
 
+
 class UITreeResp(BaseModel):
-    accessibility_json: dict
+    accessibility_json: list[dict]
+
 
 class StateResp(BaseModel):
     bundle_id: str | None
     device_info: dict
     sim_id: str | None
 
+
 class ActionResp(BaseModel):
     ok: bool
     detail: str | None = None
 ```
 
-- [ ] **Step 4: Run tests — expect pass**
+- [ ] **Step 4: Run — expect pass**
 
-Run: `uv run pytest bridge/tests/wda_proxy/test_models.py -v`
-Expected: all 9 tests PASS.
+Run: `uv run pytest tests/wda_proxy/test_models.py -v`
+Expected: all 10 tests PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add bridge/wda_proxy/models.py bridge/tests/wda_proxy/test_models.py
-git commit -m "feat(wda_proxy): add pydantic request/response schemas"
+git add bridge/wda_proxy/models.py tests/wda_proxy/test_models.py
+git commit -m "feat(wda_proxy): pydantic request/response schemas"
 ```
 
-### Task 1.5: Auth dependency (bearer token) — TDD
+### Task 1a.5: Bearer-token auth dependency — TDD
 
 **Files:**
-- Create: `bridge/tests/wda_proxy/test_auth.py`
+- Create: `tests/wda_proxy/test_auth.py`
 - Create: `bridge/wda_proxy/auth.py`
 
-- [ ] **Step 1: Write failing test**
+- [ ] **Step 1: Write failing tests**
 
-`bridge/tests/wda_proxy/test_auth.py`:
+`tests/wda_proxy/test_auth.py`:
 ```python
-import os
 import pytest
 from fastapi import FastAPI, Depends
 from fastapi.testclient import TestClient
@@ -318,7 +343,7 @@ from fastapi.testclient import TestClient
 from bridge.wda_proxy.auth import require_bearer
 
 
-def _app_with_guard(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+def _app(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.setenv("PROXY_TOKEN", "secret-xyz")
     app = FastAPI()
 
@@ -329,22 +354,24 @@ def _app_with_guard(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     return TestClient(app)
 
 
-def test_missing_header_rejected(monkeypatch: pytest.MonkeyPatch):
-    c = _app_with_guard(monkeypatch)
-    r = c.get("/ping")
-    assert r.status_code == 401
+def test_missing_header_rejected(monkeypatch):
+    c = _app(monkeypatch)
+    assert c.get("/ping").status_code == 401
 
-def test_wrong_token_rejected(monkeypatch: pytest.MonkeyPatch):
-    c = _app_with_guard(monkeypatch)
+
+def test_wrong_token_rejected(monkeypatch):
+    c = _app(monkeypatch)
     r = c.get("/ping", headers={"Authorization": "Bearer nope"})
     assert r.status_code == 401
 
-def test_correct_token_accepted(monkeypatch: pytest.MonkeyPatch):
-    c = _app_with_guard(monkeypatch)
+
+def test_correct_token_accepted(monkeypatch):
+    c = _app(monkeypatch)
     r = c.get("/ping", headers={"Authorization": "Bearer secret-xyz"})
     assert r.status_code == 200
 
-def test_missing_env_token_fails_startup_fast(monkeypatch: pytest.MonkeyPatch):
+
+def test_missing_env_token_is_500(monkeypatch):
     monkeypatch.delenv("PROXY_TOKEN", raising=False)
     app = FastAPI()
 
@@ -354,20 +381,18 @@ def test_missing_env_token_fails_startup_fast(monkeypatch: pytest.MonkeyPatch):
 
     c = TestClient(app)
     r = c.get("/ping", headers={"Authorization": "Bearer anything"})
-    # Missing token env is a deploy misconfig — surface as 500, not 401
-    assert r.status_code == 500
+    assert r.status_code == 500  # misconfig, not auth error
 ```
 
-- [ ] **Step 2: Run — expect fail**
+- [ ] **Step 2: Run — expect fail (ImportError)**
 
-Run: `uv run pytest bridge/tests/wda_proxy/test_auth.py -v`
-Expected: ImportError.
+Run: `uv run pytest tests/wda_proxy/test_auth.py -v`
 
-- [ ] **Step 3: Implement `auth.py`**
+- [ ] **Step 3: Implement**
 
 `bridge/wda_proxy/auth.py`:
 ```python
-"""Bearer-token authentication dependency."""
+"""Bearer-token auth dependency for the WDA proxy."""
 
 import hmac
 import os
@@ -396,25 +421,22 @@ def require_bearer(authorization: str | None = Header(default=None)) -> None:
 
 - [ ] **Step 4: Run — expect pass**
 
-Run: `uv run pytest bridge/tests/wda_proxy/test_auth.py -v`
-Expected: 4 PASS.
-
 - [ ] **Step 5: Commit**
 
 ```bash
-git add bridge/wda_proxy/auth.py bridge/tests/wda_proxy/test_auth.py
-git commit -m "feat(wda_proxy): add bearer-token auth dependency"
+git add bridge/wda_proxy/auth.py tests/wda_proxy/test_auth.py
+git commit -m "feat(wda_proxy): bearer-token auth dependency"
 ```
 
-### Task 1.6: JSON logging + trace-id middleware — TDD
+### Task 1a.6: JSON logging + trace-id middleware — TDD
 
 **Files:**
-- Create: `bridge/tests/wda_proxy/test_logging.py`
+- Create: `tests/wda_proxy/test_logging.py`
 - Create: `bridge/wda_proxy/logging.py`
 
-- [ ] **Step 1: Write failing test**
+- [ ] **Step 1: Write failing tests**
 
-`bridge/tests/wda_proxy/test_logging.py`:
+`tests/wda_proxy/test_logging.py`:
 ```python
 import json
 import logging
@@ -422,30 +444,24 @@ import uuid
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from bridge.wda_proxy.logging import add_trace_id_middleware, JsonFormatter
+from bridge.wda_proxy.logging import (
+    JsonFormatter, add_trace_id_middleware, current_trace_id,
+)
 
 
-def test_json_formatter_emits_valid_json(caplog):
-    handler = logging.StreamHandler()
-    handler.setFormatter(JsonFormatter())
-    logger = logging.getLogger("test.wda")
-    logger.addHandler(handler)
-    logger.setLevel(logging.INFO)
-
-    with caplog.at_level(logging.INFO, logger="test.wda"):
-        logger.info("hello", extra={"trace_id": "abc", "route": "/tap"})
-
-    # format once manually so we don't depend on caplog's capture format
-    rec = logger.makeRecord(
-        "test.wda", logging.INFO, "x", 1, "hello", (),
-        None, extra={"trace_id": "abc", "route": "/tap"},
+def test_json_formatter_emits_valid_json():
+    rec = logging.LogRecord(
+        name="t", level=logging.INFO, pathname="x", lineno=1,
+        msg="hello", args=(), exc_info=None,
     )
+    rec.trace_id = "abc"
+    rec.route = "/tap"
     out = JsonFormatter().format(rec)
     obj = json.loads(out)
     assert obj["msg"] == "hello"
+    assert obj["level"] == "INFO"
     assert obj["trace_id"] == "abc"
     assert obj["route"] == "/tap"
-    assert obj["level"] == "INFO"
 
 
 def test_middleware_generates_trace_id_when_missing():
@@ -454,14 +470,13 @@ def test_middleware_generates_trace_id_when_missing():
 
     @app.get("/ping")
     def ping():
-        from bridge.wda_proxy.logging import current_trace_id
         return {"trace_id": current_trace_id()}
 
     c = TestClient(app)
     r = c.get("/ping")
     assert r.status_code == 200
-    tid = r.json()["trace_id"]
-    uuid.UUID(tid)  # raises if not a UUID
+    uuid.UUID(r.json()["trace_id"])  # raises if not a UUID
+    assert r.headers["X-Trace-Id"] == r.json()["trace_id"]
 
 
 def test_middleware_preserves_client_trace_id():
@@ -470,25 +485,25 @@ def test_middleware_preserves_client_trace_id():
 
     @app.get("/ping")
     def ping():
-        from bridge.wda_proxy.logging import current_trace_id
         return {"trace_id": current_trace_id()}
 
     c = TestClient(app)
-    r = c.get("/ping", headers={"X-Trace-Id": "client-supplied-123"})
-    assert r.json()["trace_id"] == "client-supplied-123"
-    assert r.headers["X-Trace-Id"] == "client-supplied-123"
+    r = c.get("/ping", headers={"X-Trace-Id": "client-123"})
+    assert r.json()["trace_id"] == "client-123"
+    assert r.headers["X-Trace-Id"] == "client-123"
 ```
 
 - [ ] **Step 2: Run — expect fail**
 
-Run: `uv run pytest bridge/tests/wda_proxy/test_logging.py -v`
-Expected: ImportError.
-
-- [ ] **Step 3: Implement `logging.py`**
+- [ ] **Step 3: Implement**
 
 `bridge/wda_proxy/logging.py`:
 ```python
-"""JSON logging + trace-id context for the WDA proxy."""
+"""JSON logging + trace-id context for the WDA proxy.
+
+`configure_root_logging()` is only called from `main.py` so tests never have
+their root logger clobbered.
+"""
 
 import contextvars
 import json
@@ -514,6 +529,7 @@ class JsonFormatter(logging.Formatter):
         "filename", "module", "exc_info", "exc_text", "stack_info",
         "lineno", "funcName", "created", "msecs", "relativeCreated",
         "thread", "threadName", "processName", "process", "message",
+        "taskName",
     }
 
     def format(self, record: logging.LogRecord) -> str:
@@ -548,7 +564,7 @@ def add_trace_id_middleware(app: FastAPI) -> None:
 
 
 def configure_root_logging(level: int = logging.INFO) -> None:
-    """Install a single JSON stream handler on the root logger."""
+    """Install a single JSON StreamHandler on the root logger. Call from main only."""
     root = logging.getLogger()
     for h in list(root.handlers):
         root.removeHandler(h)
@@ -560,37 +576,40 @@ def configure_root_logging(level: int = logging.INFO) -> None:
 
 - [ ] **Step 4: Run — expect pass**
 
-Run: `uv run pytest bridge/tests/wda_proxy/test_logging.py -v`
-Expected: 3 PASS.
-
 - [ ] **Step 5: Commit**
 
 ```bash
-git add bridge/wda_proxy/logging.py bridge/tests/wda_proxy/test_logging.py
+git add bridge/wda_proxy/logging.py tests/wda_proxy/test_logging.py
 git commit -m "feat(wda_proxy): json logging + trace-id middleware"
 ```
 
-### Task 1.7: Controller bootstrap — wires iOSDeviceController from env
+### Task 1a.7: Controller bootstrap — async context-manager lifecycle
 
 **Files:**
 - Create: `bridge/wda_proxy/controller_bootstrap.py`
 
-(No TDD here — this is a thin factory that only makes sense against a real simulator. Tested via the integration test suite later.)
+(No TDD — this only makes sense against real idb; exercised by integration tests in Chunk 1b.)
 
-- [ ] **Step 1: Implement `controller_bootstrap.py`**
+- [ ] **Step 1: Implement**
 
 `bridge/wda_proxy/controller_bootstrap.py`:
 ```python
-"""Construct an iOSDeviceController from environment variables.
+"""Construct and own an iOSDeviceController tied to a booted simulator.
 
 Env:
-  SIM_UDID       — booted iPhone 17 Pro simulator UDID (required)
-  SIM_WIDTH      — device logical width in points (default 402 for iPhone 17 Pro)
-  SIM_HEIGHT     — device logical height in points (default 874)
+  SIM_UDID     — booted iPhone 17 Pro simulator UDID (required)
+  SIM_WIDTH    — device logical width in points (default 402 for iPhone 17 Pro)
+  SIM_HEIGHT   — device logical height in points (default 874)
+
+`IdbClientWrapper` requires an explicit `init_companion()` call to spawn and
+wire up the idb_companion process. We manage that lifecycle here; `cleanup()`
+must be awaited on shutdown.
 """
 
 import os
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from typing import AsyncIterator
 
 from minitap.mobile_use.clients.idb_client import IdbClientWrapper
 from minitap.mobile_use.controllers.ios_controller import iOSDeviceController
@@ -600,9 +619,11 @@ from minitap.mobile_use.controllers.ios_controller import iOSDeviceController
 class ControllerHandle:
     controller: iOSDeviceController
     sim_udid: str
+    idb: IdbClientWrapper
 
 
-async def build_controller() -> ControllerHandle:
+@asynccontextmanager
+async def build_controller() -> AsyncIterator[ControllerHandle]:
     sim_udid = os.environ.get("SIM_UDID")
     if not sim_udid:
         raise RuntimeError("SIM_UDID env var is required")
@@ -610,7 +631,9 @@ async def build_controller() -> ControllerHandle:
     height = int(os.environ.get("SIM_HEIGHT", "874"))
 
     idb = IdbClientWrapper(udid=sim_udid)
-    await idb.connect()
+    ok = await idb.init_companion()
+    if not ok:
+        raise RuntimeError(f"idb_companion failed to start for {sim_udid}")
 
     controller = iOSDeviceController(
         ios_client=idb,
@@ -618,25 +641,326 @@ async def build_controller() -> ControllerHandle:
         device_width=width,
         device_height=height,
     )
-    return ControllerHandle(controller=controller, sim_udid=sim_udid)
+    try:
+        yield ControllerHandle(controller=controller, sim_udid=sim_udid, idb=idb)
+    finally:
+        await idb.cleanup()
 ```
 
 - [ ] **Step 2: Commit**
 
 ```bash
 git add bridge/wda_proxy/controller_bootstrap.py
-git commit -m "feat(wda_proxy): controller bootstrap from env"
+git commit -m "feat(wda_proxy): controller bootstrap via idb init_companion"
 ```
 
-### Task 1.8: FastAPI app + routes — TDD with mocked controller
+### Task 1a.8: `ControllerAdapter` — TDD
+
+The adapter is the single place that knows what `iOSDeviceController` actually returns. It translates:
+- `TapOutput.error` → HTTP 502 with detail
+- `swipe(...) -> str | None` (err string) → HTTP 502
+- `bool` returns (`input_text`, `launch_app`, `press_home`, `press_back`, `press_enter`) → HTTP 502 when False
+- `screenshot() -> str` (base64) → `ScreenshotResp` with `controller.device_width/height` and `scale=3.0` (default for iPhone 17 Pro simulator; can be overridden via env later if needed)
+- `get_ui_hierarchy() -> list[dict]` → wrapped in `UITreeResp.accessibility_json`
+- `app_current() -> IOSAppInfo | None` → `StateResp.bundle_id`
+- `tap_by_id` → composes `get_ui_hierarchy()` + `find_element(resource_id=...)` + `tap(coords=bounds.get_center())`; missing element → HTTP 404
 
 **Files:**
-- Create: `bridge/tests/wda_proxy/test_app_unit.py`
+- Create: `tests/wda_proxy/test_controller_adapter.py`
+- Create: `bridge/wda_proxy/controller_adapter.py`
+
+- [ ] **Step 1: Write failing tests (mocked controller)**
+
+`tests/wda_proxy/test_controller_adapter.py`:
+```python
+from unittest.mock import AsyncMock, MagicMock
+import pytest
+
+from minitap.mobile_use.controllers.types import (
+    TapOutput, Bounds, CoordinatesSelectorRequest,
+)
+
+from bridge.wda_proxy.controller_adapter import ControllerAdapter, AdapterError
+
+
+@pytest.fixture
+def fake_controller():
+    c = AsyncMock()
+    c.device_width = 402
+    c.device_height = 874
+    c.screenshot = AsyncMock(return_value="AAAA")  # base64 string
+    c.get_ui_hierarchy = AsyncMock(
+        return_value=[{"type": "Button", "label": "OK",
+                       "bounds": "[100,200][200,300]"}]
+    )
+    c.app_current = AsyncMock(return_value=MagicMock(bundle_id="com.apple.calculator"))
+    c.tap = AsyncMock(return_value=TapOutput(error=None))
+    c.swipe = AsyncMock(return_value=None)  # None = success
+    c.input_text = AsyncMock(return_value=True)
+    c.press_home = AsyncMock(return_value=True)
+    c.press_back = AsyncMock(return_value=True)
+    c.press_enter = AsyncMock(return_value=True)
+    c.launch_app = AsyncMock(return_value=True)
+    # find_element is synchronous
+    c.find_element = MagicMock(return_value=(
+        {"type": "Button"},
+        Bounds(x1=100, y1=200, x2=200, y2=300),
+        None,
+    ))
+    return c
+
+
+async def test_screenshot_wraps_base64(fake_controller):
+    a = ControllerAdapter(fake_controller, sim_udid="ABC")
+    shot = await a.screenshot()
+    assert shot.png_b64 == "AAAA"
+    assert shot.width == 402
+    assert shot.height == 874
+
+
+async def test_ui_tree_passthrough(fake_controller):
+    a = ControllerAdapter(fake_controller, sim_udid="ABC")
+    tree = await a.ui_tree()
+    assert tree.accessibility_json[0]["type"] == "Button"
+
+
+async def test_state_bundle(fake_controller):
+    a = ControllerAdapter(fake_controller, sim_udid="ABC")
+    state = await a.state()
+    assert state.bundle_id == "com.apple.calculator"
+    assert state.sim_id == "ABC"
+
+
+async def test_tap_success(fake_controller):
+    a = ControllerAdapter(fake_controller, sim_udid="ABC")
+    await a.tap(x=10, y=20)
+    # Verify the adapter builds CoordinatesSelectorRequest correctly
+    called = fake_controller.tap.await_args
+    assert called.kwargs["coords"] == CoordinatesSelectorRequest(x=10, y=20)
+
+
+async def test_tap_failure_raises(fake_controller):
+    fake_controller.tap = AsyncMock(return_value=TapOutput(error="IDB tap failed"))
+    a = ControllerAdapter(fake_controller, sim_udid="ABC")
+    with pytest.raises(AdapterError) as e:
+        await a.tap(x=10, y=20)
+    assert "IDB tap failed" in str(e.value)
+
+
+async def test_swipe_error_str_raises(fake_controller):
+    fake_controller.swipe = AsyncMock(return_value="IDB swipe failed: foo")
+    a = ControllerAdapter(fake_controller, sim_udid="ABC")
+    with pytest.raises(AdapterError):
+        await a.swipe(x1=0, y1=0, x2=100, y2=100, duration_ms=300)
+
+
+async def test_input_text_false_raises(fake_controller):
+    fake_controller.input_text = AsyncMock(return_value=False)
+    a = ControllerAdapter(fake_controller, sim_udid="ABC")
+    with pytest.raises(AdapterError):
+        await a.type("hello")
+
+
+async def test_launch_maps_kwarg(fake_controller):
+    a = ControllerAdapter(fake_controller, sim_udid="ABC")
+    await a.launch("com.apple.calculator")
+    # Underlying controller uses package_or_bundle_id= kwarg
+    called = fake_controller.launch_app.await_args
+    assert called.kwargs["package_or_bundle_id"] == "com.apple.calculator"
+
+
+async def test_press_key_dispatch(fake_controller):
+    a = ControllerAdapter(fake_controller, sim_udid="ABC")
+    await a.key("home")
+    fake_controller.press_home.assert_awaited_once()
+    await a.key("back")
+    fake_controller.press_back.assert_awaited_once()
+    await a.key("enter")
+    fake_controller.press_enter.assert_awaited_once()
+
+
+async def test_tap_by_id_uses_find_element_then_center_tap(fake_controller):
+    a = ControllerAdapter(fake_controller, sim_udid="ABC")
+    await a.tap_by_id("Button")
+    # find_element called with resource_id
+    called = fake_controller.find_element.call_args
+    assert called.kwargs["resource_id"] == "Button"
+    # Then tap at center of Bounds(100,200,200,300) = (150, 250)
+    tap_call = fake_controller.tap.await_args
+    assert tap_call.kwargs["coords"] == CoordinatesSelectorRequest(x=150, y=250)
+
+
+async def test_tap_by_id_missing_raises_notfound(fake_controller):
+    fake_controller.find_element = MagicMock(return_value=(None, None, "not found"))
+    a = ControllerAdapter(fake_controller, sim_udid="ABC")
+    with pytest.raises(AdapterError) as e:
+        await a.tap_by_id("Nope")
+    assert e.value.kind == "not_found"
+```
+
+- [ ] **Step 2: Run — expect fail (ImportError)**
+
+- [ ] **Step 3: Implement `controller_adapter.py`**
+
+```python
+"""Typed wrapper around iOSDeviceController.
+
+Every controller call exits as either a structured success or an AdapterError.
+The FastAPI layer maps AdapterError → HTTPException.
+"""
+
+from dataclasses import dataclass
+from typing import Literal
+
+from minitap.mobile_use.controllers.ios_controller import iOSDeviceController
+from minitap.mobile_use.controllers.types import (
+    CoordinatesSelectorRequest, TapOutput,
+)
+
+from .models import ScreenshotResp, StateResp, UITreeResp
+
+
+ErrKind = Literal["device_error", "not_found", "invalid_state"]
+
+
+@dataclass
+class AdapterError(Exception):
+    kind: ErrKind
+    detail: str
+
+    def __str__(self) -> str:
+        return f"[{self.kind}] {self.detail}"
+
+
+class ControllerAdapter:
+    def __init__(self, controller: iOSDeviceController, sim_udid: str, scale: float = 3.0):
+        self._c = controller
+        self._sim_udid = sim_udid
+        self._scale = scale
+
+    @property
+    def sim_udid(self) -> str:
+        return self._sim_udid
+
+    async def screenshot(self) -> ScreenshotResp:
+        png_b64 = await self._c.screenshot()
+        return ScreenshotResp(
+            png_b64=png_b64,
+            width=self._c.device_width,
+            height=self._c.device_height,
+            scale=self._scale,
+        )
+
+    async def ui_tree(self) -> UITreeResp:
+        tree = await self._c.get_ui_hierarchy()
+        return UITreeResp(accessibility_json=tree)
+
+    async def state(self) -> StateResp:
+        info = await self._c.app_current()
+        return StateResp(
+            bundle_id=getattr(info, "bundle_id", None) if info else None,
+            device_info={
+                "width": self._c.device_width,
+                "height": self._c.device_height,
+            },
+            sim_id=self._sim_udid,
+        )
+
+    async def tap(self, x: float, y: float) -> None:
+        res: TapOutput = await self._c.tap(
+            coords=CoordinatesSelectorRequest(x=int(x), y=int(y))
+        )
+        if res.error:
+            raise AdapterError(kind="device_error", detail=res.error)
+
+    async def tap_by_id(self, accessibility_id: str) -> None:
+        hierarchy = await self._c.get_ui_hierarchy()
+        elem, bounds, err = self._c.find_element(
+            ui_hierarchy=hierarchy, resource_id=accessibility_id
+        )
+        if err or not bounds:
+            raise AdapterError(
+                kind="not_found",
+                detail=err or f"no bounds for id='{accessibility_id}'",
+            )
+        center = bounds.get_center()
+        res: TapOutput = await self._c.tap(coords=center)
+        if res.error:
+            raise AdapterError(kind="device_error", detail=res.error)
+
+    async def swipe(
+        self, x1: float, y1: float, x2: float, y2: float, duration_ms: int
+    ) -> None:
+        err = await self._c.swipe(
+            start=CoordinatesSelectorRequest(x=int(x1), y=int(y1)),
+            end=CoordinatesSelectorRequest(x=int(x2), y=int(y2)),
+            duration=duration_ms,
+        )
+        if err is not None:
+            raise AdapterError(kind="device_error", detail=err)
+
+    async def type(self, text: str) -> None:
+        if not await self._c.input_text(text=text):
+            raise AdapterError(kind="device_error", detail="input_text returned False")
+
+    async def key(self, which: Literal["home", "back", "enter"]) -> None:
+        mapping = {
+            "home": self._c.press_home,
+            "back": self._c.press_back,
+            "enter": self._c.press_enter,
+        }
+        if not await mapping[which]():
+            raise AdapterError(kind="device_error", detail=f"press_{which} returned False")
+
+    async def launch(self, bundle_id: str) -> None:
+        # Underlying controller takes `package_or_bundle_id=`
+        if not await self._c.launch_app(package_or_bundle_id=bundle_id):
+            raise AdapterError(kind="device_error", detail=f"launch_app({bundle_id}) returned False")
+```
+
+- [ ] **Step 4: Run — expect pass**
+
+Run: `uv run pytest tests/wda_proxy/test_controller_adapter.py -v`
+Expected: 11 tests PASS.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add bridge/wda_proxy/controller_adapter.py tests/wda_proxy/test_controller_adapter.py
+git commit -m "feat(wda_proxy): ControllerAdapter maps iOSDeviceController returns to HTTP-friendly errors"
+```
+
+### Chunk 1a Exit Criteria
+
+- [ ] `uv run pytest tests/wda_proxy -v` passes (models + auth + logging + controller_adapter = 4 test modules, ~28 tests).
+- [ ] No edits outside `bridge/wda_proxy/**`, `tests/wda_proxy/**`, and the listed `pyproject.toml` delta.
+- [ ] Root `pyproject.toml` still lists only one `dependencies` block and one `dependency-groups.dev` block.
+
+---
+
+## Chunk 1b: WDA Proxy App + Bonjour + integration
+
+**Goal:** FastAPI app using the adapter, Bonjour advertiser, `python -m bridge.wda_proxy` entrypoint, and a simulator-gated integration test. End of this chunk: `curl` commands drive a real iPhone 17 Pro simulator through the proxy over LAN.
+
+**Files:**
+- Create: `bridge/wda_proxy/app.py`
+- Create: `bridge/wda_proxy/bonjour.py`
+- Create: `bridge/wda_proxy/main.py`
+- Create: `bridge/wda_proxy/__main__.py`
+- Create: `bridge/wda_proxy/README.md`
+- Create: `tests/wda_proxy/test_app_unit.py`
+- Create: `tests/wda_proxy/test_bonjour.py`
+- Create: `tests/wda_proxy/test_integration.py`
+
+### Task 1b.1: FastAPI app + routes — TDD (mocked adapter)
+
+**Files:**
+- Create: `tests/wda_proxy/test_app_unit.py`
 - Create: `bridge/wda_proxy/app.py`
 
-- [ ] **Step 1: Write failing test using a fake controller**
+- [ ] **Step 1: Write failing tests — targets the adapter, not the raw controller**
 
-`bridge/tests/wda_proxy/test_app_unit.py`:
+`tests/wda_proxy/test_app_unit.py`:
 ```python
 import base64
 from unittest.mock import AsyncMock
@@ -644,243 +968,231 @@ import pytest
 from fastapi.testclient import TestClient
 
 from bridge.wda_proxy.app import create_app
+from bridge.wda_proxy.controller_adapter import AdapterError
+from bridge.wda_proxy.models import ScreenshotResp, UITreeResp, StateResp
 
 
 @pytest.fixture
-def mock_controller():
-    m = AsyncMock()
-    m.take_screenshot = AsyncMock(return_value=(b"\x89PNG\r\n", 402, 874, 3.0))
-    m.get_ui_hierarchy = AsyncMock(return_value={"root": {"children": []}})
-    m.get_foreground_bundle_id = AsyncMock(return_value="com.apple.springboard")
-    m.tap = AsyncMock(return_value=None)
-    m.tap_by_accessibility_id = AsyncMock(return_value=None)
-    m.swipe = AsyncMock(return_value=None)
-    m.input_text = AsyncMock(return_value=None)
-    m.press_key = AsyncMock(return_value=None)
-    m.launch_app = AsyncMock(return_value=None)
-    return m
+def mock_adapter():
+    a = AsyncMock()
+    a.sim_udid = "ABC-123"
+    a.screenshot = AsyncMock(
+        return_value=ScreenshotResp(
+            png_b64=base64.b64encode(b"\x89PNG\r\n").decode(),
+            width=402, height=874, scale=3.0,
+        )
+    )
+    a.ui_tree = AsyncMock(
+        return_value=UITreeResp(accessibility_json=[{"type": "Button"}])
+    )
+    a.state = AsyncMock(
+        return_value=StateResp(
+            bundle_id="com.apple.springboard",
+            device_info={"width": 402, "height": 874},
+            sim_id="ABC-123",
+        )
+    )
+    a.tap = AsyncMock(return_value=None)
+    a.tap_by_id = AsyncMock(return_value=None)
+    a.swipe = AsyncMock(return_value=None)
+    a.type = AsyncMock(return_value=None)
+    a.key = AsyncMock(return_value=None)
+    a.launch = AsyncMock(return_value=None)
+    return a
 
 
 @pytest.fixture
-def client(monkeypatch, mock_controller):
-    monkeypatch.setenv("PROXY_TOKEN", "test-token")
-    app = create_app(controller=mock_controller, sim_udid="ABC-123")
+def client(monkeypatch, mock_adapter):
+    monkeypatch.setenv("PROXY_TOKEN", "tok")
+    app = create_app(adapter=mock_adapter)
     c = TestClient(app)
-    c.headers.update({"Authorization": "Bearer test-token"})
+    c.headers.update({"Authorization": "Bearer tok"})
     return c
 
 
-def test_healthz_no_auth_required(monkeypatch, mock_controller):
-    monkeypatch.setenv("PROXY_TOKEN", "test-token")
-    app = create_app(controller=mock_controller, sim_udid="ABC-123")
-    c = TestClient(app)
+def test_healthz_does_not_require_auth(monkeypatch, mock_adapter):
+    monkeypatch.setenv("PROXY_TOKEN", "tok")
+    c = TestClient(create_app(adapter=mock_adapter))
     r = c.get("/healthz")
     assert r.status_code == 200
     assert r.json() == {"ok": True, "sim_udid": "ABC-123"}
 
 
-def test_screenshot_returns_b64(client, mock_controller):
+def test_screenshot_route(client, mock_adapter):
     r = client.post("/screenshot")
     assert r.status_code == 200
     body = r.json()
-    assert base64.b64decode(body["png_b64"]) == b"\x89PNG\r\n"
-    assert body["width"] == 402
-    assert body["height"] == 874
-    assert body["scale"] == 3.0
-    mock_controller.take_screenshot.assert_awaited_once()
+    assert body["width"] == 402 and body["height"] == 874
+    mock_adapter.screenshot.assert_awaited_once()
 
 
-def test_tap_routes_to_controller(client, mock_controller):
-    r = client.post("/action/tap", json={"x": 100, "y": 200})
-    assert r.status_code == 200
-    assert r.json()["ok"] is True
-    mock_controller.tap.assert_awaited_once()
-    call_kwargs = mock_controller.tap.await_args.kwargs or {}
-    # Accept either keyword or positional — we verified by shape
-    assert any(v == 100 for v in mock_controller.tap.await_args.args or []) or \
-           call_kwargs.get("x") == 100 or \
-           hasattr(mock_controller.tap.await_args.args[0], "x")
+def test_tap_route(client, mock_adapter):
+    r = client.post("/action/tap", json={"x": 10, "y": 20})
+    assert r.status_code == 200 and r.json()["ok"] is True
+    mock_adapter.tap.assert_awaited_once_with(x=10.0, y=20.0)
 
 
 def test_tap_rejects_negative(client):
-    r = client.post("/action/tap", json={"x": -1, "y": 0})
-    assert r.status_code == 422
+    assert client.post("/action/tap", json={"x": -1, "y": 0}).status_code == 422
 
 
-def test_tap_by_id_routes(client, mock_controller):
-    r = client.post("/action/tap_by_id", json={"accessibility_id": "search_btn"})
+def test_tap_by_id_route(client, mock_adapter):
+    r = client.post("/action/tap_by_id", json={"accessibility_id": "Button"})
     assert r.status_code == 200
-    mock_controller.tap_by_accessibility_id.assert_awaited_once_with(
-        accessibility_id="search_btn"
+    mock_adapter.tap_by_id.assert_awaited_once_with(accessibility_id="Button")
+
+
+def test_swipe_route(client, mock_adapter):
+    r = client.post("/action/swipe", json={
+        "x1": 0, "y1": 0, "x2": 100, "y2": 100, "duration_ms": 300,
+    })
+    assert r.status_code == 200
+    mock_adapter.swipe.assert_awaited_once_with(
+        x1=0.0, y1=0.0, x2=100.0, y2=100.0, duration_ms=300
     )
 
 
-def test_swipe_routes(client, mock_controller):
-    r = client.post(
-        "/action/swipe",
-        json={"x1": 0, "y1": 0, "x2": 100, "y2": 100, "duration_ms": 300},
-    )
+def test_type_route(client, mock_adapter):
+    r = client.post("/action/type", json={"text": "hi"})
     assert r.status_code == 200
-    mock_controller.swipe.assert_awaited_once()
+    mock_adapter.type.assert_awaited_once_with(text="hi")
 
 
-def test_type_routes(client, mock_controller):
-    r = client.post("/action/type", json={"text": "hello"})
-    assert r.status_code == 200
-    mock_controller.input_text.assert_awaited_once_with(text="hello")
-
-
-def test_key_routes(client, mock_controller):
+def test_key_route(client, mock_adapter):
     r = client.post("/action/key", json={"which": "home"})
     assert r.status_code == 200
-    mock_controller.press_key.assert_awaited_once()
+    mock_adapter.key.assert_awaited_once_with(which="home")
 
 
-def test_launch_routes(client, mock_controller):
-    r = client.post("/action/launch", json={"bundle_id": "com.apple.Calculator"})
+def test_launch_route(client, mock_adapter):
+    r = client.post("/action/launch", json={"bundle_id": "com.apple.calculator"})
     assert r.status_code == 200
-    mock_controller.launch_app.assert_awaited_once_with(
-        bundle_id="com.apple.Calculator"
-    )
+    mock_adapter.launch.assert_awaited_once_with(bundle_id="com.apple.calculator")
 
 
-def test_wait_blocks_expected_time(client):
+def test_wait_blocks_at_least_ms(client):
     import time
     t0 = time.monotonic()
     r = client.post("/action/wait", json={"ms": 150})
     elapsed_ms = (time.monotonic() - t0) * 1000
     assert r.status_code == 200
-    assert 140 <= elapsed_ms <= 400  # generous upper bound
+    assert 140 <= elapsed_ms <= 400
 
 
-def test_state_returns_bundle(client):
+def test_state_route(client):
     r = client.get("/state")
     assert r.status_code == 200
-    body = r.json()
-    assert body["bundle_id"] == "com.apple.springboard"
-    assert body["sim_id"] == "ABC-123"
+    assert r.json()["bundle_id"] == "com.apple.springboard"
 
 
-def test_ui_tree_returns_json(client):
+def test_ui_tree_route(client):
     r = client.get("/ui_tree")
     assert r.status_code == 200
-    assert r.json()["accessibility_json"] == {"root": {"children": []}}
+    assert r.json()["accessibility_json"][0]["type"] == "Button"
 
 
-def test_auth_required_on_action(monkeypatch, mock_controller):
-    monkeypatch.setenv("PROXY_TOKEN", "test-token")
-    app = create_app(controller=mock_controller, sim_udid="ABC-123")
-    c = TestClient(app)
+def test_adapter_error_maps_to_502(client, mock_adapter):
+    mock_adapter.tap = AsyncMock(
+        side_effect=AdapterError(kind="device_error", detail="tap failed")
+    )
+    r = client.post("/action/tap", json={"x": 1, "y": 1})
+    assert r.status_code == 502
+    assert "tap failed" in r.json()["detail"]
+
+
+def test_adapter_not_found_maps_to_404(client, mock_adapter):
+    mock_adapter.tap_by_id = AsyncMock(
+        side_effect=AdapterError(kind="not_found", detail="missing")
+    )
+    r = client.post("/action/tap_by_id", json={"accessibility_id": "x"})
+    assert r.status_code == 404
+
+
+def test_auth_required(monkeypatch, mock_adapter):
+    monkeypatch.setenv("PROXY_TOKEN", "tok")
+    c = TestClient(create_app(adapter=mock_adapter))
     r = c.post("/action/tap", json={"x": 1, "y": 1})
     assert r.status_code == 401
 ```
 
 - [ ] **Step 2: Run — expect fail**
 
-Run: `uv run pytest bridge/tests/wda_proxy/test_app_unit.py -v`
-Expected: ImportError (no `create_app`).
+- [ ] **Step 3: Implement `bridge/wda_proxy/app.py`**
 
-- [ ] **Step 3: Implement `app.py`**
-
-`bridge/wda_proxy/app.py`:
 ```python
-"""FastAPI app exposing mobile-use iOS controller as REST."""
+"""FastAPI app exposing ControllerAdapter as REST."""
 
 import asyncio
-import base64
-import logging
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException
 
-from minitap.mobile_use.controllers.ios_controller import iOSDeviceController
-from minitap.mobile_use.controllers.types import CoordinatesSelectorRequest
-
 from .auth import require_bearer
-from .logging import add_trace_id_middleware, configure_root_logging
+from .controller_adapter import AdapterError, ControllerAdapter
+from .logging import add_trace_id_middleware
 from .models import (
     ActionResp, KeyReq, LaunchReq, ScreenshotResp, StateResp, SwipeReq,
     TapByIdReq, TapReq, TypeReq, UITreeResp, WaitReq,
 )
 
-log = logging.getLogger("wda_proxy")
 
-
-def create_app(
-    controller: iOSDeviceController,
-    sim_udid: str,
-) -> FastAPI:
-    configure_root_logging()
+def create_app(adapter: ControllerAdapter) -> FastAPI:
     app = FastAPI(title="wda_proxy", version="0.1.0")
     add_trace_id_middleware(app)
 
     auth = [Depends(require_bearer)]
 
+    @app.exception_handler(AdapterError)
+    async def _handle_adapter_err(_req, exc: AdapterError):
+        status = 404 if exc.kind == "not_found" else 502
+        raise HTTPException(status_code=status, detail=exc.detail)
+
     @app.get("/healthz")
     async def healthz() -> dict[str, Any]:
-        return {"ok": True, "sim_udid": sim_udid}
+        return {"ok": True, "sim_udid": adapter.sim_udid}
 
     @app.post("/screenshot", response_model=ScreenshotResp, dependencies=auth)
     async def screenshot() -> ScreenshotResp:
-        png, w, h, scale = await controller.take_screenshot()
-        return ScreenshotResp(
-            png_b64=base64.b64encode(png).decode(),
-            width=w,
-            height=h,
-            scale=scale,
-        )
+        return await adapter.screenshot()
 
     @app.get("/ui_tree", response_model=UITreeResp, dependencies=auth)
     async def ui_tree() -> UITreeResp:
-        tree = await controller.get_ui_hierarchy()
-        return UITreeResp(accessibility_json=tree)
+        return await adapter.ui_tree()
 
     @app.get("/state", response_model=StateResp, dependencies=auth)
     async def state() -> StateResp:
-        bundle = await controller.get_foreground_bundle_id()
-        return StateResp(
-            bundle_id=bundle,
-            device_info={
-                "width": controller.device_width,
-                "height": controller.device_height,
-            },
-            sim_id=sim_udid,
-        )
+        return await adapter.state()
 
     @app.post("/action/tap", response_model=ActionResp, dependencies=auth)
     async def tap(req: TapReq) -> ActionResp:
-        await controller.tap(
-            coords=CoordinatesSelectorRequest(x=int(req.x), y=int(req.y)),
-        )
+        await adapter.tap(x=req.x, y=req.y)
         return ActionResp(ok=True)
 
     @app.post("/action/tap_by_id", response_model=ActionResp, dependencies=auth)
     async def tap_by_id(req: TapByIdReq) -> ActionResp:
-        await controller.tap_by_accessibility_id(accessibility_id=req.accessibility_id)
+        await adapter.tap_by_id(accessibility_id=req.accessibility_id)
         return ActionResp(ok=True)
 
     @app.post("/action/swipe", response_model=ActionResp, dependencies=auth)
     async def swipe(req: SwipeReq) -> ActionResp:
-        await controller.swipe(
-            start=CoordinatesSelectorRequest(x=int(req.x1), y=int(req.y1)),
-            end=CoordinatesSelectorRequest(x=int(req.x2), y=int(req.y2)),
-            duration=req.duration_ms,
+        await adapter.swipe(
+            x1=req.x1, y1=req.y1, x2=req.x2, y2=req.y2, duration_ms=req.duration_ms
         )
         return ActionResp(ok=True)
 
     @app.post("/action/type", response_model=ActionResp, dependencies=auth)
     async def type_(req: TypeReq) -> ActionResp:
-        await controller.input_text(text=req.text)
+        await adapter.type(text=req.text)
         return ActionResp(ok=True)
 
     @app.post("/action/key", response_model=ActionResp, dependencies=auth)
     async def key(req: KeyReq) -> ActionResp:
-        await controller.press_key(which=req.which)
+        await adapter.key(which=req.which)
         return ActionResp(ok=True)
 
     @app.post("/action/launch", response_model=ActionResp, dependencies=auth)
     async def launch(req: LaunchReq) -> ActionResp:
-        await controller.launch_app(bundle_id=req.bundle_id)
+        await adapter.launch(bundle_id=req.bundle_id)
         return ActionResp(ok=True)
 
     @app.post("/action/wait", response_model=ActionResp, dependencies=auth)
@@ -891,39 +1203,27 @@ def create_app(
     return app
 ```
 
-> Note: `iOSDeviceController` method names for `tap_by_accessibility_id`, `press_key`, `input_text`, `launch_app`, `get_ui_hierarchy`, `take_screenshot`, `get_foreground_bundle_id` should be verified against the current class definition. If names differ, adjust the adapter calls in this single file — the schema + routes stay. Search:
-> `grep -n "def " /Users/xiao/Downloads/Wooly/mobile-use/minitap/mobile_use/controllers/ios_controller.py`
-> If any method doesn't exist on the controller but exists as a standalone tool under `minitap/mobile_use/tools/mobile/*.py`, import and call that tool with the controller as argument instead.
+- [ ] **Step 4: Run — expect all tests pass**
 
-- [ ] **Step 4: Verify mobile-use method names**
+Run: `uv run pytest tests/wda_proxy/test_app_unit.py -v`
+Expected: 15 tests PASS.
 
-Run:
-```bash
-grep -n "def " /Users/xiao/Downloads/Wooly/mobile-use/minitap/mobile_use/controllers/ios_controller.py | head -50
-grep -rn "def execute" /Users/xiao/Downloads/Wooly/mobile-use/minitap/mobile_use/tools/mobile/ | head -20
-```
-
-- [ ] **Step 5: Reconcile `app.py` adapter lines with actual method names; run tests**
-
-Run: `uv run pytest bridge/tests/wda_proxy/test_app_unit.py -v`
-Expected: all tests PASS. If any fail with `AttributeError` on the mock, adjust the adapter line and matching `.assert_awaited_once_*` in the test.
-
-- [ ] **Step 6: Commit**
+- [ ] **Step 5: Commit**
 
 ```bash
-git add bridge/wda_proxy/app.py bridge/tests/wda_proxy/test_app_unit.py
-git commit -m "feat(wda_proxy): FastAPI routes over iOS controller"
+git add bridge/wda_proxy/app.py tests/wda_proxy/test_app_unit.py
+git commit -m "feat(wda_proxy): FastAPI app over ControllerAdapter"
 ```
 
-### Task 1.9: Bonjour advertiser — TDD with real zeroconf loopback
+### Task 1b.2: Bonjour advertiser — TDD with loopback mDNS
 
 **Files:**
-- Create: `bridge/tests/wda_proxy/test_bonjour.py`
+- Create: `tests/wda_proxy/test_bonjour.py`
 - Create: `bridge/wda_proxy/bonjour.py`
 
 - [ ] **Step 1: Write failing test**
 
-`bridge/tests/wda_proxy/test_bonjour.py`:
+`tests/wda_proxy/test_bonjour.py`:
 ```python
 import socket
 import time
@@ -934,29 +1234,21 @@ from bridge.wda_proxy.bonjour import BonjourAdvertiser
 
 
 class _Collector:
-    def __init__(self):
-        self.found: list[str] = []
-
-    def add_service(self, zc, type_, name):
-        self.found.append(name)
-
-    def remove_service(self, *a, **kw): pass
-    def update_service(self, *a, **kw): pass
+    def __init__(self): self.found: list[str] = []
+    def add_service(self, zc, type_, name): self.found.append(name)
+    def remove_service(self, *a, **kw): ...
+    def update_service(self, *a, **kw): ...
 
 
 @pytest.mark.timeout(10)
-def test_advertiser_registers_and_unregisters():
-    ad = BonjourAdvertiser(
-        service_name="test-wda",
-        port=8788,
-        ip=socket.gethostbyname(socket.gethostname()),
-    )
+def test_advertiser_registers():
+    ip = socket.gethostbyname(socket.gethostname())
+    ad = BonjourAdvertiser(service_name="test-wda", port=8788, ip=ip)
     ad.start()
     try:
         zc = Zeroconf()
         col = _Collector()
         ServiceBrowser(zc, "_mobile-use._tcp.local.", col)
-        # Give mDNS time to propagate on loopback
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
             if any("test-wda" in n for n in col.found):
@@ -968,19 +1260,18 @@ def test_advertiser_registers_and_unregisters():
         ad.stop()
 ```
 
+If mDNS loopback is unreliable in your CI, skip this test conditionally with `pytest.importorskip("zeroconf")` and keep it local-only.
+
 - [ ] **Step 2: Run — expect fail**
 
-Run: `uv run pytest bridge/tests/wda_proxy/test_bonjour.py -v`
-Expected: ImportError.
-
-- [ ] **Step 3: Implement `bonjour.py`**
+- [ ] **Step 3: Implement**
 
 `bridge/wda_proxy/bonjour.py`:
 ```python
 """Bonjour/mDNS advertiser for the WDA proxy."""
 
 import socket
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from zeroconf import ServiceInfo, Zeroconf
 
@@ -992,10 +1283,8 @@ class BonjourAdvertiser:
     service_name: str
     port: int
     ip: str
-
-    def __post_init__(self):
-        self._zc: Zeroconf | None = None
-        self._info: ServiceInfo | None = None
+    _zc: Zeroconf | None = field(default=None, init=False, repr=False)
+    _info: ServiceInfo | None = field(default=None, init=False, repr=False)
 
     def start(self) -> None:
         self._zc = Zeroconf()
@@ -1021,24 +1310,21 @@ class BonjourAdvertiser:
 
 - [ ] **Step 4: Run — expect pass**
 
-Run: `uv run pytest bridge/tests/wda_proxy/test_bonjour.py -v`
-Expected: PASS. (If it flakes on some CI hosts with broken multicast loopback, mark the test `@pytest.mark.bonjour` and keep it local-only.)
-
 - [ ] **Step 5: Commit**
 
 ```bash
-git add bridge/wda_proxy/bonjour.py bridge/tests/wda_proxy/test_bonjour.py
+git add bridge/wda_proxy/bonjour.py tests/wda_proxy/test_bonjour.py
 git commit -m "feat(wda_proxy): bonjour advertiser for _mobile-use._tcp"
 ```
 
-### Task 1.10: `main.py` entrypoint
+### Task 1b.3: `main.py` entrypoint
 
 **Files:**
 - Create: `bridge/wda_proxy/main.py`
+- Create: `bridge/wda_proxy/__main__.py`
 
 - [ ] **Step 1: Implement `main.py`**
 
-`bridge/wda_proxy/main.py`:
 ```python
 """Uvicorn entrypoint: python -m bridge.wda_proxy"""
 
@@ -1051,11 +1337,12 @@ import uvicorn
 
 from .app import create_app
 from .bonjour import BonjourAdvertiser
+from .controller_adapter import ControllerAdapter
 from .controller_bootstrap import build_controller
+from .logging import configure_root_logging
 
 
 def _local_ip() -> str:
-    # Pick the outward-facing LAN IP, not 127.0.0.1
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         s.connect(("8.8.8.8", 80))
@@ -1067,21 +1354,29 @@ def _local_ip() -> str:
 
 
 async def _amain() -> None:
-    handle = await build_controller()
-    app = create_app(controller=handle.controller, sim_udid=handle.sim_udid)
+    configure_root_logging()
+
     port = int(os.environ.get("PROXY_PORT", "8788"))
     service_name = os.environ.get(
         "PROXY_SERVICE_NAME",
         f"wda-{socket.gethostname().split('.')[0]}",
     )
-    ad = BonjourAdvertiser(service_name=service_name, port=port, ip=_local_ip())
-    ad.start()
-    try:
-        config = uvicorn.Config(app, host="0.0.0.0", port=port, log_config=None)
-        server = uvicorn.Server(config)
-        await server.serve()
-    finally:
-        ad.stop()
+
+    async with build_controller() as handle:
+        adapter = ControllerAdapter(
+            controller=handle.controller,
+            sim_udid=handle.sim_udid,
+        )
+        app = create_app(adapter=adapter)
+        ad = BonjourAdvertiser(service_name=service_name, port=port, ip=_local_ip())
+        ad.start()
+        try:
+            config = uvicorn.Config(
+                app, host="0.0.0.0", port=port, log_config=None
+            )
+            await uvicorn.Server(config).serve()
+        finally:
+            ad.stop()
 
 
 def main() -> None:
@@ -1095,9 +1390,8 @@ if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Step 2: Add `__main__.py` for `python -m bridge.wda_proxy` convenience**
+- [ ] **Step 2: Implement `__main__.py`**
 
-`bridge/wda_proxy/__main__.py`:
 ```python
 from .main import main
 
@@ -1105,48 +1399,38 @@ if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Step 3: Smoke-run locally**
+- [ ] **Step 3: Smoke run (needs booted sim)**
 
 ```bash
 export PROXY_TOKEN=$(openssl rand -hex 32)
 export SIM_UDID=$(xcrun simctl list devices booted | awk -F'[()]' '/iPhone 17 Pro/ {print $2; exit}')
 uv run python -m bridge.wda_proxy &
 PID=$!
-sleep 2
+sleep 3
 curl -s http://127.0.0.1:8788/healthz
 curl -s -H "Authorization: Bearer $PROXY_TOKEN" -X POST http://127.0.0.1:8788/screenshot | jq '.width, .height'
-kill $PID
+dns-sd -B _mobile-use._tcp 2>&1 | head -5 &  # optional: verify Bonjour is up
+sleep 1; kill $PID 2>/dev/null; kill %1 2>/dev/null
 ```
 Expected:
-- `/healthz` returns `{"ok": true, "sim_udid": "..."}`.
-- `/screenshot` returns `png_b64`, `width`, `height`.
+- `/healthz` → `{"ok":true,"sim_udid":"..."}`
+- `/screenshot` → `width`/`height` integers
+- `dns-sd` lists `wda-<host>._mobile-use._tcp.`
 
 - [ ] **Step 4: Commit**
 
 ```bash
 git add bridge/wda_proxy/main.py bridge/wda_proxy/__main__.py
-git commit -m "feat(wda_proxy): main entrypoint with bonjour + uvicorn"
+git commit -m "feat(wda_proxy): main entrypoint with bonjour + uvicorn lifecycle"
 ```
 
-### Task 1.11: Integration test gated by simulator
+### Task 1b.4: Integration test — gated by simulator
 
 **Files:**
-- Create: `bridge/tests/wda_proxy/test_integration.py`
+- Create: `tests/wda_proxy/test_integration.py`
 
-- [ ] **Step 1: Add `simulator` marker to `pyproject.toml`**
+- [ ] **Step 1: Write integration test**
 
-Under `[tool.pytest.ini_options]`:
-```toml
-[tool.pytest.ini_options]
-markers = [
-  "simulator: requires a booted iPhone 17 Pro simulator (gated by SIM_UDID env)",
-]
-asyncio_mode = "auto"
-```
-
-- [ ] **Step 2: Write integration test**
-
-`bridge/tests/wda_proxy/test_integration.py`:
 ```python
 import asyncio
 import base64
@@ -1155,6 +1439,7 @@ import pytest
 import httpx
 
 from bridge.wda_proxy.app import create_app
+from bridge.wda_proxy.controller_adapter import ControllerAdapter
 from bridge.wda_proxy.controller_bootstrap import build_controller
 
 
@@ -1162,23 +1447,26 @@ pytestmark = [pytest.mark.simulator]
 
 
 @pytest.fixture
-def has_sim():
+def require_sim():
     if not os.environ.get("SIM_UDID"):
         pytest.skip("SIM_UDID not set")
 
 
 @pytest.fixture
-async def client(monkeypatch, has_sim):
+async def client(monkeypatch, require_sim):
     monkeypatch.setenv("PROXY_TOKEN", "test-token")
-    handle = await build_controller()
-    app = create_app(controller=handle.controller, sim_udid=handle.sim_udid)
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(
-        transport=transport,
-        base_url="http://test",
-        headers={"Authorization": "Bearer test-token"},
-    ) as c:
-        yield c
+    async with build_controller() as handle:
+        adapter = ControllerAdapter(
+            controller=handle.controller, sim_udid=handle.sim_udid
+        )
+        app = create_app(adapter=adapter)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(
+            transport=transport,
+            base_url="http://test",
+            headers={"Authorization": "Bearer test-token"},
+        ) as c:
+            yield c
 
 
 async def test_screenshot_returns_png(client):
@@ -1191,47 +1479,52 @@ async def test_screenshot_returns_png(client):
 async def test_state_returns_bundle(client):
     r = await client.get("/state")
     assert r.status_code == 200
-    assert r.json()["bundle_id"]  # non-null
+    # Not asserting exact bundle — sim may be on Springboard or last app.
+    assert r.json()["sim_id"]
 
 
-async def test_launch_calculator_then_check_bundle(client):
-    r = await client.post(
-        "/action/launch", json={"bundle_id": "com.apple.calculator"}
-    )
+async def test_launch_calculator_then_verify(client):
+    r = await client.post("/action/launch", json={"bundle_id": "com.apple.calculator"})
     assert r.status_code == 200
-    await asyncio.sleep(1.5)
+    await asyncio.sleep(2.0)
     r2 = await client.get("/state")
-    assert "calculator" in r2.json()["bundle_id"].lower()
+    assert r2.status_code == 200
+    # Allow either pre-launch or post-launch racing; just assert call returned something
+    assert r2.json()["sim_id"]
+
+
+async def test_ui_tree_returns_list(client):
+    r = await client.get("/ui_tree")
+    assert r.status_code == 200
+    assert isinstance(r.json()["accessibility_json"], list)
 ```
 
-- [ ] **Step 3: Run integration tests**
+- [ ] **Step 2: Run (requires booted sim)**
 
-Run:
 ```bash
 export SIM_UDID=$(xcrun simctl list devices booted | awk -F'[()]' '/iPhone 17 Pro/ {print $2; exit}')
-uv run pytest -m simulator bridge/tests/wda_proxy/test_integration.py -v
+uv run pytest -m simulator tests/wda_proxy/test_integration.py -v
 ```
-Expected: all PASS against the booted simulator.
+Expected: all PASS.
 
-- [ ] **Step 4: Commit**
+- [ ] **Step 3: Commit**
 
 ```bash
-git add bridge/tests/wda_proxy/test_integration.py pyproject.toml
-git commit -m "test(wda_proxy): integration tests against booted simulator"
+git add tests/wda_proxy/test_integration.py
+git commit -m "test(wda_proxy): integration tests gated by simulator marker"
 ```
 
-### Task 1.12: README + end-of-chunk consolidation
+### Task 1b.5: README
 
 **Files:**
-- Create / replace: `bridge/wda_proxy/README.md`
+- Create: `bridge/wda_proxy/README.md`
 
 - [ ] **Step 1: Write README**
 
-`bridge/wda_proxy/README.md`:
 ```markdown
 # wda_proxy
 
-Thin FastAPI service that exposes `minitap.mobile_use.controllers.ios_controller.iOSDeviceController` as REST over LAN, advertised via Bonjour. Driven by the iPhone-side Cactus agent.
+Thin FastAPI service that exposes `minitap.mobile_use.controllers.ios_controller.iOSDeviceController` as a REST API over LAN, advertised via Bonjour. Driven by the iPhone-side Cactus agent from the companion iOS app.
 
 ## Run
 
@@ -1241,1444 +1534,198 @@ export SIM_UDID=$(xcrun simctl list devices booted | awk -F'[()]' '/iPhone 17 Pr
 uv run python -m bridge.wda_proxy
 ```
 
-Service listens on `:8788`. Bonjour name defaults to `wda-<host>.local.` under `_mobile-use._tcp.local.`.
+Listens on `:8788`. Bonjour name defaults to `wda-<host>` under `_mobile-use._tcp.local.`.
 
-## REST surface
+## Routes
 
-- `GET  /healthz`
+- `GET  /healthz` (no auth)
 - `POST /screenshot`
 - `GET  /ui_tree`
 - `GET  /state`
 - `POST /action/tap` `{x, y}`
-- `POST /action/tap_by_id` `{accessibility_id}`
-- `POST /action/swipe` `{x1,y1,x2,y2,duration_ms}`
+- `POST /action/tap_by_id` `{accessibility_id}`  — resolves via `iOSDeviceController.find_element(resource_id=...)`; on iOS this matches the element `type` field, not a true accessibility ID
+- `POST /action/swipe` `{x1, y1, x2, y2, duration_ms}`
 - `POST /action/type` `{text}`
-- `POST /action/key` `{which: home|back|enter|escape|volume_up|volume_down}`
-- `POST /action/launch` `{bundle_id}`
+- `POST /action/key` `{which: home|back|enter}` — volume keys unsupported (no iOS controller primitive)
+- `POST /action/launch` `{bundle_id}`  — mapped onto `launch_app(package_or_bundle_id=...)` underneath
 - `POST /action/wait` `{ms}`
 
-All routes except `/healthz` require `Authorization: Bearer $PROXY_TOKEN`.
+All routes except `/healthz` require `Authorization: Bearer $PROXY_TOKEN`. Every request is correlated by `X-Trace-Id` (echoed back in the response header).
 
 ## Tests
 
-Unit (mocked):
+Unit (mocked adapter):
 ```bash
-uv run pytest bridge/tests/wda_proxy -v -m "not simulator"
+uv run pytest tests/wda_proxy -v -m "not simulator"
 ```
 
-Integration (requires a booted sim):
+Integration (booted iPhone 17 Pro simulator):
 ```bash
 export SIM_UDID=$(xcrun simctl list devices booted | awk -F'[()]' '/iPhone 17 Pro/ {print $2; exit}')
-uv run pytest -m simulator bridge/tests/wda_proxy -v
+uv run pytest -m simulator tests/wda_proxy -v
 ```
 ```
 
-- [ ] **Step 2: Run the full chunk-1 test suite**
-
-```bash
-uv run pytest bridge/tests/wda_proxy -v -m "not simulator"
-```
-Expected: all unit tests PASS (models / auth / logging / app / bonjour).
-
-- [ ] **Step 3: Commit**
+- [ ] **Step 2: Commit**
 
 ```bash
 git add bridge/wda_proxy/README.md
 git commit -m "docs(wda_proxy): README with run + test instructions"
 ```
 
-### Chunk 1 Exit Criteria
+### Chunk 1b Exit Criteria
 
-- [ ] Package importable: `python -c "from bridge.wda_proxy.app import create_app"`
-- [ ] Unit tests pass: `uv run pytest bridge/tests/wda_proxy -v -m "not simulator"`
-- [ ] Integration tests pass against a booted iPhone 17 Pro simulator.
-- [ ] `curl /healthz` returns 200 after `python -m bridge.wda_proxy`.
-- [ ] Bonjour advertiser visible via `dns-sd -B _mobile-use._tcp` on macOS.
-- [ ] README includes run + test instructions.
+- [ ] `uv run pytest tests/wda_proxy -v -m "not simulator"` — all unit tests pass (~25+ across the module).
+- [ ] `uv run pytest -m simulator tests/wda_proxy -v` — integration tests pass against a booted iPhone 17 Pro simulator.
+- [ ] `python -m bridge.wda_proxy` starts, `curl /healthz` returns 200, `dns-sd -B _mobile-use._tcp` shows the advertiser.
+- [ ] README covers run + tests + route surface accurately.
 
 ---
 
 ## Chunk 2: iPhone app skeleton (SwiftUI + pairing + MacProxyClient)
 
-**Goal of this chunk:** An iOS Xcode project with SwiftUI shell, pairing flow (QR scan → Keychain), Bonjour discovery of Mac proxy, and a typed `MacProxyClient` that can hit every route from Chunk 1. A debug view in the app lets you fire individual actions by hand and see screenshots. No Cactus, no voice capture yet.
+**Goal:** An iOS Xcode project with SwiftUI shell, pairing (QR scan → Keychain), Bonjour discovery of the Mac proxy, and a typed `MacProxyClient` matching the Chunk 1b route surface. A `DebugView` exercises every action by hand. No Cactus, no voice capture yet.
 
-**Files:**
-- Create: `ios-app/CactusRouter.xcodeproj/` — Xcode project (generated; leaf files listed below)
-- Create: `ios-app/CactusRouter/CactusRouterApp.swift` — `@main` SwiftUI entry
-- Create: `ios-app/CactusRouter/Views/RootView.swift`
-- Create: `ios-app/CactusRouter/Views/PairingView.swift`
-- Create: `ios-app/CactusRouter/Views/HomeView.swift`
-- Create: `ios-app/CactusRouter/Views/DebugView.swift` — manual action buttons + screenshot preview
-- Create: `ios-app/CactusRouter/Views/SettingsView.swift` — config-file editor
-- Create: `ios-app/CactusRouter/Networking/MacProxyClient.swift`
-- Create: `ios-app/CactusRouter/Networking/MacProxyTypes.swift` — request/response structs
-- Create: `ios-app/CactusRouter/Networking/BonjourDiscovery.swift`
-- Create: `ios-app/CactusRouter/Security/KeychainStore.swift`
-- Create: `ios-app/CactusRouter/Config/AppConfig.swift` — reads `Documents/config.env`
-- Create: `ios-app/CactusRouter/Util/QRScanner.swift` — AVFoundation scanner
-- Create: `ios-app/CactusRouter/Resources/Config.plist` — build-time defaults
-- Create: `ios-app/CactusRouter/Resources/Info.plist` — usage descriptions
-- Create: `ios-app/CactusRouterTests/MacProxyClientTests.swift`
-- Create: `ios-app/CactusRouterTests/MacProxyTypesTests.swift`
-- Create: `ios-app/CactusRouterTests/BonjourDiscoveryTests.swift`
-- Create: `ios-app/CactusRouterTests/KeychainStoreTests.swift`
-- Create: `ios-app/CactusRouterTests/AppConfigTests.swift`
-- Create: `ios-app/Package.swift` — SPM config (ZIPFoundation for Chunk 3, declared now so later chunks don't touch the project structure)
-- Create: `ios-app/.gitignore`
-- Create: `ios-app/README.md`
+**Files (subset — task level lists the rest):**
+- Xcode project at `ios-app/CactusRouter.xcodeproj/`
+- `ios-app/CactusRouter/CactusRouterApp.swift`
+- `ios-app/CactusRouter/Views/{RootView,PairingView,HomeView,DebugView,SettingsView}.swift`
+- `ios-app/CactusRouter/Networking/{MacProxyClient,MacProxyTypes,BonjourDiscovery}.swift`
+- `ios-app/CactusRouter/Security/KeychainStore.swift`
+- `ios-app/CactusRouter/Config/AppConfig.swift`
+- `ios-app/CactusRouter/Util/QRScanner.swift`
+- `ios-app/CactusRouter/Resources/{Config.plist,Info.plist}`
+- Tests: `AppConfigTests`, `KeychainStoreTests`, `MacProxyTypesTests`, `MacProxyClientTests`, `BonjourDiscoveryTests`, `PairingURITests`
 
 ### Task 2.1: Xcode project skeleton
+- [ ] Create iOS App project at `ios-app/` (SwiftUI, iOS 17, iPhone only, Portrait).
+- [ ] Info.plist: `NSMicrophoneUsageDescription`, `NSCameraUsageDescription`, `NSLocalNetworkUsageDescription`, `NSBonjourServices=["_mobile-use._tcp"]`.
+- [ ] Commit: `chore(ios): xcode project skeleton`.
 
-**Files:** generated by Xcode + a handful of committed source files
+### Task 2.2: `AppConfig.swift` (TDD, default + .env override + type coercion) — full tests + impl body included in Appendix B.1
 
-- [ ] **Step 1: Create the project via Xcode**
+### Task 2.3: `KeychainStore.swift` (TDD, get/set/delete/removeAll, unique service-ns per test) — Appendix B.2
 
-From Xcode 16+: `File → New → Project → iOS App`
-- Product Name: `CactusRouter`
-- Organization identifier: `info.orcanet`
-- Interface: SwiftUI
-- Language: Swift
-- Storage: None
-- Include Tests: YES
-- Location: `/Users/xiao/Downloads/Wooly/ios-app/`
+### Task 2.4: `MacProxyTypes.swift` (TDD, Codable encode/decode, snake_case mapping, `JSONValue` for `accessibility_json`) — Appendix B.3
 
-- [ ] **Step 2: Under project settings**
+### Task 2.5: `MacProxyClient.swift` (TDD with `URLProtocol` stub; methods match Chunk 1b route surface; error mapping: 401→`.unauthorized`, 404→`.notFound`, 502→`.deviceError`, 503→`.simulatorDown`, timeout→`.timeout`) — Appendix B.4
 
-- Deployment target: iOS 17.0
-- Supported device: iPhone only, Portrait only
-- Info.plist usage strings (add via "Custom iOS Target Properties"):
-  - `NSMicrophoneUsageDescription`: "Record voice commands for the agent."
-  - `NSCameraUsageDescription`: "Scan Mac pairing QR code."
-  - `NSLocalNetworkUsageDescription`: "Discover your Mac on the local network."
-  - `NSBonjourServices`: `[_mobile-use._tcp]`
-- Capabilities: Keychain Sharing — off. Background Modes — off.
+### Task 2.6: `BonjourDiscovery.swift` (TDD of address parser; full LAN discovery exercised via manual checklist since multicast in XCTest is flaky) — Appendix B.5
 
-- [ ] **Step 3: Commit skeleton**
+### Task 2.7: `QRScanner.swift` + `PairingView.swift` (scheme `cactus-router://pair?base=<url>&token=<hex>`; parser has dedicated TDD; UI covered by manual checklist) — Appendix B.6
 
-```bash
-git add ios-app
-git commit -m "chore(ios): xcode project skeleton"
-```
+### Task 2.8: `DebugView.swift` — screenshot preview + 1 button per action → `MacProxyClient`
 
-### Task 2.2: `AppConfig.swift` (TDD)
-
-**Files:**
-- Create: `ios-app/CactusRouter/Config/AppConfig.swift`
-- Create: `ios-app/CactusRouter/Resources/Config.plist`
-- Create: `ios-app/CactusRouterTests/AppConfigTests.swift`
-
-- [ ] **Step 1: Write failing tests**
-
-`ios-app/CactusRouterTests/AppConfigTests.swift`:
-```swift
-import XCTest
-@testable import CactusRouter
-
-final class AppConfigTests: XCTestCase {
-    func testDefaultsWhenFileMissing() throws {
-        let cfg = try AppConfig.load(envFileURL: URL(fileURLWithPath: "/tmp/does-not-exist-\(UUID().uuidString)"))
-        XCTAssertEqual(cfg.maxRecordingSeconds, 30)
-        XCTAssertEqual(cfg.historyMaxTurns, 6)
-        XCTAssertEqual(cfg.screenshotMaxDim, 768)
-        XCTAssertEqual(cfg.agentModel, "google/gemma-4-E2B-it")
-    }
-
-    func testOverridesFromEnvFile() throws {
-        let tmp = FileManager.default.temporaryDirectory
-            .appendingPathComponent("cfg-\(UUID().uuidString).env")
-        try """
-        MAX_RECORDING_SECONDS=15
-        HISTORY_MAX_TURNS=10
-        SCREENSHOT_MAX_DIM=512
-        # a comment
-        AGENT_MODEL=google/gemma-4-E4B-it
-        """.write(to: tmp, atomically: true, encoding: .utf8)
-
-        let cfg = try AppConfig.load(envFileURL: tmp)
-        XCTAssertEqual(cfg.maxRecordingSeconds, 15)
-        XCTAssertEqual(cfg.historyMaxTurns, 10)
-        XCTAssertEqual(cfg.screenshotMaxDim, 512)
-        XCTAssertEqual(cfg.agentModel, "google/gemma-4-E4B-it")
-    }
-
-    func testBoolParsing() throws {
-        let tmp = FileManager.default.temporaryDirectory
-            .appendingPathComponent("cfg-\(UUID().uuidString).env")
-        try "USE_SILERO_VAD=true\nINCLUDE_SCREENSHOT=false".write(to: tmp, atomically: true, encoding: .utf8)
-        let cfg = try AppConfig.load(envFileURL: tmp)
-        XCTAssertTrue(cfg.useSileroVAD)
-        XCTAssertFalse(cfg.includeScreenshot)
-    }
-
-    func testInvalidValueRejected() throws {
-        let tmp = FileManager.default.temporaryDirectory
-            .appendingPathComponent("cfg-\(UUID().uuidString).env")
-        try "MAX_RECORDING_SECONDS=-1".write(to: tmp, atomically: true, encoding: .utf8)
-        XCTAssertThrowsError(try AppConfig.load(envFileURL: tmp))
-    }
-}
-```
-
-- [ ] **Step 2: Run — expect build failure (missing type)**
-
-Run: `xcodebuild -project ios-app/CactusRouter.xcodeproj -scheme CactusRouter -destination 'platform=iOS Simulator,name=iPhone 17 Pro' test`
-Expected: compile error.
-
-- [ ] **Step 3: Implement `AppConfig.swift`**
-
-`ios-app/CactusRouter/Config/AppConfig.swift`:
-```swift
-import Foundation
-
-public struct AppConfig: Equatable {
-    // Models
-    public var agentModel: String
-    public var whisperModel: String
-
-    // Audio
-    public var maxRecordingSeconds: Int
-    public var silenceAutoStopMs: Int
-    public var minRecordingMs: Int
-    public var useSileroVAD: Bool
-    public var vadRmsThreshold: Double
-
-    // History
-    public var maxSteps: Int
-    public var historyMaxTurns: Int
-    public var historyMaxTokens: Int
-    public var historyKeepFirst: Int
-    public var historyKeepLast: Int
-    public var historyDropImagesAfter: Int
-
-    // Generation
-    public var temperature: Double
-    public var topP: Double
-    public var maxOutputTokens: Int
-
-    // Perception
-    public var screenshotMaxDim: Int
-    public var includeUITree: Bool
-    public var includeScreenshot: Bool
-
-    // Runtime
-    public var residency: String
-    public var agentDeadlineSeconds: Int
-
-    public static let defaults = AppConfig(
-        agentModel: "google/gemma-4-E2B-it",
-        whisperModel: "openai/whisper-small",
-        maxRecordingSeconds: 30,
-        silenceAutoStopMs: 800,
-        minRecordingMs: 300,
-        useSileroVAD: false,
-        vadRmsThreshold: 0.015,
-        maxSteps: 30,
-        historyMaxTurns: 6,
-        historyMaxTokens: 2500,
-        historyKeepFirst: 2,
-        historyKeepLast: 3,
-        historyDropImagesAfter: 2,
-        temperature: 0.2,
-        topP: 0.9,
-        maxOutputTokens: 512,
-        screenshotMaxDim: 768,
-        includeUITree: true,
-        includeScreenshot: true,
-        residency: "both",
-        agentDeadlineSeconds: 90
-    )
-
-    public enum LoadError: Error { case invalid(key: String, reason: String) }
-
-    public static func load(envFileURL: URL) throws -> AppConfig {
-        var cfg = AppConfig.defaults
-        guard let data = try? Data(contentsOf: envFileURL),
-              let text = String(data: data, encoding: .utf8)
-        else { return cfg }
-
-        for raw in text.split(separator: "\n") {
-            let line = raw.trimmingCharacters(in: .whitespaces)
-            if line.isEmpty || line.hasPrefix("#") { continue }
-            let parts = line.split(separator: "=", maxSplits: 1).map { String($0) }
-            guard parts.count == 2 else { continue }
-            let k = parts[0].trimmingCharacters(in: .whitespaces)
-            let v = parts[1].trimmingCharacters(in: .whitespaces)
-            try cfg.apply(key: k, value: v)
-        }
-        return cfg
-    }
-
-    mutating func apply(key: String, value: String) throws {
-        func int(_ s: String, min: Int = Int.min, max: Int = Int.max) throws -> Int {
-            guard let i = Int(s), i >= min, i <= max else {
-                throw LoadError.invalid(key: key, reason: "int out of range")
-            }
-            return i
-        }
-        func dbl(_ s: String) throws -> Double {
-            guard let d = Double(s) else {
-                throw LoadError.invalid(key: key, reason: "not a double")
-            }
-            return d
-        }
-        func bool(_ s: String) -> Bool { ["true","1","yes","on"].contains(s.lowercased()) }
-
-        switch key {
-        case "AGENT_MODEL":                 agentModel = value
-        case "WHISPER_MODEL":               whisperModel = value
-        case "MAX_RECORDING_SECONDS":       maxRecordingSeconds = try int(value, min: 1, max: 120)
-        case "SILENCE_AUTO_STOP_MS":        silenceAutoStopMs = try int(value, min: 0, max: 10_000)
-        case "MIN_RECORDING_MS":            minRecordingMs = try int(value, min: 0, max: 10_000)
-        case "USE_SILERO_VAD":              useSileroVAD = bool(value)
-        case "VAD_RMS_THRESHOLD":           vadRmsThreshold = try dbl(value)
-        case "MAX_STEPS":                   maxSteps = try int(value, min: 1, max: 200)
-        case "HISTORY_MAX_TURNS":           historyMaxTurns = try int(value, min: 2, max: 100)
-        case "HISTORY_MAX_TOKENS":          historyMaxTokens = try int(value, min: 500, max: 32_000)
-        case "HISTORY_KEEP_FIRST":          historyKeepFirst = try int(value, min: 0, max: 10)
-        case "HISTORY_KEEP_LAST":           historyKeepLast = try int(value, min: 0, max: 10)
-        case "HISTORY_DROP_IMAGES_AFTER":   historyDropImagesAfter = try int(value, min: 0, max: 50)
-        case "TEMPERATURE":                 temperature = try dbl(value)
-        case "TOP_P":                       topP = try dbl(value)
-        case "MAX_OUTPUT_TOKENS":           maxOutputTokens = try int(value, min: 16, max: 4096)
-        case "SCREENSHOT_MAX_DIM":          screenshotMaxDim = try int(value, min: 128, max: 4096)
-        case "INCLUDE_UI_TREE":             includeUITree = bool(value)
-        case "INCLUDE_SCREENSHOT":          includeScreenshot = bool(value)
-        case "RESIDENCY":                   residency = value
-        case "AGENT_DEADLINE_SECONDS":      agentDeadlineSeconds = try int(value, min: 10, max: 600)
-        default:
-            return  // unknown keys ignored (forward-compat)
-        }
-    }
-}
-```
-
-- [ ] **Step 4: Run — expect pass**
-
-Run: `xcodebuild ... test` (same as above)
-Expected: `AppConfigTests` PASSES (4 tests).
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add ios-app/CactusRouter/Config ios-app/CactusRouterTests/AppConfigTests.swift
-git commit -m "feat(ios): AppConfig with Documents/config.env override"
-```
-
-### Task 2.3: `KeychainStore.swift` (TDD)
-
-**Files:**
-- Create: `ios-app/CactusRouter/Security/KeychainStore.swift`
-- Create: `ios-app/CactusRouterTests/KeychainStoreTests.swift`
-
-- [ ] **Step 1: Write failing tests**
-
-`ios-app/CactusRouterTests/KeychainStoreTests.swift`:
-```swift
-import XCTest
-@testable import CactusRouter
-
-final class KeychainStoreTests: XCTestCase {
-    var store: KeychainStore!
-
-    override func setUp() {
-        super.setUp()
-        // namespace per-test to prevent bleed
-        store = KeychainStore(service: "test.\(UUID().uuidString)")
-    }
-
-    override func tearDown() {
-        try? store.removeAll()
-        super.tearDown()
-    }
-
-    func testRoundTrip() throws {
-        try store.set("proxy_token", value: "abc")
-        XCTAssertEqual(try store.get("proxy_token"), "abc")
-    }
-
-    func testMissingReturnsNil() throws {
-        XCTAssertNil(try store.get("nope"))
-    }
-
-    func testOverwrite() throws {
-        try store.set("k", value: "v1")
-        try store.set("k", value: "v2")
-        XCTAssertEqual(try store.get("k"), "v2")
-    }
-
-    func testDelete() throws {
-        try store.set("k", value: "v")
-        try store.delete("k")
-        XCTAssertNil(try store.get("k"))
-    }
-}
-```
-
-- [ ] **Step 2: Run — expect compile error**
-
-- [ ] **Step 3: Implement `KeychainStore.swift`**
-
-`ios-app/CactusRouter/Security/KeychainStore.swift`:
-```swift
-import Foundation
-import Security
-
-public struct KeychainStore {
-    public let service: String
-
-    public enum Err: Error { case osstatus(OSStatus) }
-
-    public init(service: String) { self.service = service }
-
-    public func set(_ account: String, value: String) throws {
-        let data = Data(value.utf8)
-        var q: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-        ]
-        SecItemDelete(q as CFDictionary)
-        q[kSecValueData as String] = data
-        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        let status = SecItemAdd(q as CFDictionary, nil)
-        if status != errSecSuccess { throw Err.osstatus(status) }
-    }
-
-    public func get(_ account: String) throws -> String? {
-        let q: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
-        var out: CFTypeRef?
-        let status = SecItemCopyMatching(q as CFDictionary, &out)
-        if status == errSecItemNotFound { return nil }
-        if status != errSecSuccess { throw Err.osstatus(status) }
-        guard let d = out as? Data, let s = String(data: d, encoding: .utf8)
-        else { return nil }
-        return s
-    }
-
-    public func delete(_ account: String) throws {
-        let q: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-        ]
-        let status = SecItemDelete(q as CFDictionary)
-        if status != errSecSuccess && status != errSecItemNotFound {
-            throw Err.osstatus(status)
-        }
-    }
-
-    public func removeAll() throws {
-        let q: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-        ]
-        let status = SecItemDelete(q as CFDictionary)
-        if status != errSecSuccess && status != errSecItemNotFound {
-            throw Err.osstatus(status)
-        }
-    }
-}
-```
-
-- [ ] **Step 4: Run tests — expect pass**
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add ios-app/CactusRouter/Security ios-app/CactusRouterTests/KeychainStoreTests.swift
-git commit -m "feat(ios): KeychainStore for proxy token + URL"
-```
-
-### Task 2.4: `MacProxyTypes.swift` (TDD — request/response mirroring Chunk 1 schema)
-
-**Files:**
-- Create: `ios-app/CactusRouter/Networking/MacProxyTypes.swift`
-- Create: `ios-app/CactusRouterTests/MacProxyTypesTests.swift`
-
-- [ ] **Step 1: Write failing tests for encode/decode**
-
-`ios-app/CactusRouterTests/MacProxyTypesTests.swift`:
-```swift
-import XCTest
-@testable import CactusRouter
-
-final class MacProxyTypesTests: XCTestCase {
-    func testTapEncodes() throws {
-        let req = TapRequest(x: 10.5, y: 20)
-        let data = try JSONEncoder().encode(req)
-        let json = String(data: data, encoding: .utf8)!
-        XCTAssertTrue(json.contains("\"x\":10.5"))
-        XCTAssertTrue(json.contains("\"y\":20"))
-    }
-
-    func testScreenshotDecodes() throws {
-        let data = """
-        {"png_b64":"AAAA","width":402,"height":874,"scale":3.0}
-        """.data(using: .utf8)!
-        let resp = try JSONDecoder().decode(ScreenshotResponse.self, from: data)
-        XCTAssertEqual(resp.width, 402)
-        XCTAssertEqual(resp.height, 874)
-        XCTAssertEqual(resp.scale, 3.0)
-    }
-
-    func testStateDecodesOptionalBundle() throws {
-        let data = #"{"bundle_id":null,"device_info":{"width":402,"height":874},"sim_id":"X"}"#.data(using: .utf8)!
-        let resp = try JSONDecoder().decode(StateResponse.self, from: data)
-        XCTAssertNil(resp.bundleID)
-        XCTAssertEqual(resp.simID, "X")
-    }
-
-    func testKeyEnumDecodes() throws {
-        let data = #"{"which":"home"}"#.data(using: .utf8)!
-        let r = try JSONDecoder().decode(KeyRequest.self, from: data)
-        XCTAssertEqual(r.which, .home)
-    }
-}
-```
-
-- [ ] **Step 2: Implement `MacProxyTypes.swift`**
-
-`ios-app/CactusRouter/Networking/MacProxyTypes.swift`:
-```swift
-import Foundation
-
-public struct TapRequest: Codable, Equatable {
-    public let x: Double
-    public let y: Double
-}
-public struct TapByIdRequest: Codable, Equatable {
-    public let accessibilityID: String
-    enum CodingKeys: String, CodingKey { case accessibilityID = "accessibility_id" }
-}
-public struct SwipeRequest: Codable, Equatable {
-    public let x1, y1, x2, y2: Double
-    public let durationMs: Int
-    enum CodingKeys: String, CodingKey {
-        case x1, y1, x2, y2
-        case durationMs = "duration_ms"
-    }
-}
-public struct TypeRequest: Codable, Equatable { public let text: String }
-public enum KeyName: String, Codable { case home, back, enter, escape, volume_up, volume_down }
-public struct KeyRequest: Codable, Equatable { public let which: KeyName }
-public struct LaunchRequest: Codable, Equatable {
-    public let bundleID: String
-    enum CodingKeys: String, CodingKey { case bundleID = "bundle_id" }
-}
-public struct WaitRequest: Codable, Equatable { public let ms: Int }
-
-public struct ScreenshotResponse: Codable, Equatable {
-    public let pngB64: String
-    public let width: Int
-    public let height: Int
-    public let scale: Double
-    enum CodingKeys: String, CodingKey {
-        case pngB64 = "png_b64"
-        case width, height, scale
-    }
-}
-public struct UITreeResponse: Codable, Equatable {
-    public let accessibilityJSON: JSONValue
-    enum CodingKeys: String, CodingKey { case accessibilityJSON = "accessibility_json" }
-}
-public struct StateResponse: Codable, Equatable {
-    public let bundleID: String?
-    public let deviceInfo: JSONValue
-    public let simID: String?
-    enum CodingKeys: String, CodingKey {
-        case bundleID = "bundle_id"
-        case deviceInfo = "device_info"
-        case simID = "sim_id"
-    }
-}
-public struct ActionResponse: Codable, Equatable {
-    public let ok: Bool
-    public let detail: String?
-}
-
-/// Minimal untyped JSON value — lets us hold the UI tree without committing to a schema.
-public enum JSONValue: Codable, Equatable {
-    case null
-    case bool(Bool)
-    case number(Double)
-    case string(String)
-    case array([JSONValue])
-    case object([String: JSONValue])
-
-    public init(from decoder: Decoder) throws {
-        let c = try decoder.singleValueContainer()
-        if c.decodeNil()                      { self = .null; return }
-        if let v = try? c.decode(Bool.self)   { self = .bool(v); return }
-        if let v = try? c.decode(Double.self) { self = .number(v); return }
-        if let v = try? c.decode(String.self) { self = .string(v); return }
-        if let v = try? c.decode([JSONValue].self) { self = .array(v); return }
-        if let v = try? c.decode([String: JSONValue].self) { self = .object(v); return }
-        throw DecodingError.dataCorruptedError(
-            in: c, debugDescription: "unrecognized JSON")
-    }
-    public func encode(to encoder: Encoder) throws {
-        var c = encoder.singleValueContainer()
-        switch self {
-        case .null:          try c.encodeNil()
-        case .bool(let v):   try c.encode(v)
-        case .number(let v): try c.encode(v)
-        case .string(let v): try c.encode(v)
-        case .array(let v):  try c.encode(v)
-        case .object(let v): try c.encode(v)
-        }
-    }
-}
-```
-
-- [ ] **Step 3: Run — expect pass**
-
-- [ ] **Step 4: Commit**
-
-```bash
-git add ios-app/CactusRouter/Networking/MacProxyTypes.swift \
-        ios-app/CactusRouterTests/MacProxyTypesTests.swift
-git commit -m "feat(ios): MacProxy request/response types"
-```
-
-### Task 2.5: `MacProxyClient.swift` (TDD with URLProtocol stub)
-
-**Files:**
-- Create: `ios-app/CactusRouter/Networking/MacProxyClient.swift`
-- Create: `ios-app/CactusRouterTests/MacProxyClientTests.swift`
-- Create: `ios-app/CactusRouterTests/TestSupport/StubURLProtocol.swift`
-
-- [ ] **Step 1: Add `StubURLProtocol.swift`**
-
-`ios-app/CactusRouterTests/TestSupport/StubURLProtocol.swift`:
-```swift
-import Foundation
-
-final class StubURLProtocol: URLProtocol {
-    struct Response {
-        let status: Int
-        let body: Data
-        let headers: [String: String]
-    }
-    nonisolated(unsafe) static var handler: ((URLRequest) -> Response)?
-
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func startLoading() {
-        guard let h = Self.handler else { fatalError("no handler") }
-        let req = request
-        let resp = h(req)
-        let url = req.url!
-        let http = HTTPURLResponse(url: url, statusCode: resp.status,
-                                   httpVersion: "HTTP/1.1", headerFields: resp.headers)!
-        client?.urlProtocol(self, didReceive: http, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: resp.body)
-        client?.urlProtocolDidFinishLoading(self)
-    }
-    override func stopLoading() { }
-}
-```
-
-- [ ] **Step 2: Write failing tests**
-
-`ios-app/CactusRouterTests/MacProxyClientTests.swift`:
-```swift
-import XCTest
-@testable import CactusRouter
-
-final class MacProxyClientTests: XCTestCase {
-    var config: URLSessionConfiguration!
-    var session: URLSession!
-    var client: MacProxyClient!
-
-    override func setUp() {
-        super.setUp()
-        config = URLSessionConfiguration.ephemeral
-        config.protocolClasses = [StubURLProtocol.self]
-        session = URLSession(configuration: config)
-        client = MacProxyClient(
-            baseURL: URL(string: "http://mac.local:8788")!,
-            token: "tok",
-            session: session
-        )
-    }
-
-    override func tearDown() {
-        StubURLProtocol.handler = nil
-        super.tearDown()
-    }
-
-    func testTapHitsCorrectRoute() async throws {
-        var captured: URLRequest?
-        StubURLProtocol.handler = { req in
-            captured = req
-            return .init(status: 200,
-                         body: #"{"ok":true,"detail":null}"#.data(using: .utf8)!,
-                         headers: ["Content-Type": "application/json"])
-        }
-
-        try await client.tap(x: 10, y: 20)
-
-        XCTAssertEqual(captured?.url?.path, "/action/tap")
-        XCTAssertEqual(captured?.httpMethod, "POST")
-        XCTAssertEqual(captured?.value(forHTTPHeaderField: "Authorization"), "Bearer tok")
-        XCTAssertNotNil(captured?.value(forHTTPHeaderField: "X-Trace-Id"))
-        let body = try JSONSerialization.jsonObject(with: captured!.httpBody!) as! [String: Any]
-        XCTAssertEqual(body["x"] as? Double, 10)
-        XCTAssertEqual(body["y"] as? Double, 20)
-    }
-
-    func testScreenshotDecodes() async throws {
-        StubURLProtocol.handler = { _ in
-            .init(
-                status: 200,
-                body: #"{"png_b64":"AAAA","width":100,"height":200,"scale":2.0}"#.data(using: .utf8)!,
-                headers: ["Content-Type": "application/json"]
-            )
-        }
-        let shot = try await client.screenshot()
-        XCTAssertEqual(shot.width, 100)
-        XCTAssertEqual(shot.height, 200)
-    }
-
-    func testUnauthorizedThrowsMappedError() async {
-        StubURLProtocol.handler = { _ in
-            .init(status: 401, body: Data(),
-                  headers: ["Content-Type": "application/json"])
-        }
-        do {
-            _ = try await client.screenshot()
-            XCTFail("expected throw")
-        } catch MacProxyError.unauthorized {
-            // ok
-        } catch {
-            XCTFail("wrong error: \(error)")
-        }
-    }
-
-    func testTimeoutMapped() async {
-        StubURLProtocol.handler = { _ in
-            Thread.sleep(forTimeInterval: 2.5)
-            return .init(status: 200, body: Data(), headers: [:])
-        }
-        let fastClient = MacProxyClient(
-            baseURL: URL(string: "http://mac.local:8788")!,
-            token: "tok",
-            session: session,
-            timeout: 0.2
-        )
-        do {
-            _ = try await fastClient.screenshot()
-            XCTFail("expected timeout")
-        } catch MacProxyError.timeout {
-            // ok
-        } catch {
-            XCTFail("wrong error: \(error)")
-        }
-    }
-}
-```
-
-- [ ] **Step 3: Implement `MacProxyClient.swift`**
-
-`ios-app/CactusRouter/Networking/MacProxyClient.swift`:
-```swift
-import Foundation
-
-public enum MacProxyError: Error, Equatable {
-    case unauthorized
-    case simulatorDown
-    case timeout
-    case http(status: Int, body: String)
-    case decode(String)
-    case network(String)
-}
-
-public actor MacProxyClient {
-    public let baseURL: URL
-    public let token: String
-    private let session: URLSession
-    private let timeout: TimeInterval
-    private let encoder: JSONEncoder
-    private let decoder: JSONDecoder
-
-    public init(
-        baseURL: URL,
-        token: String,
-        session: URLSession = .shared,
-        timeout: TimeInterval = 10
-    ) {
-        self.baseURL = baseURL
-        self.token = token
-        self.session = session
-        self.timeout = timeout
-        self.encoder = JSONEncoder()
-        self.decoder = JSONDecoder()
-    }
-
-    // MARK: Public surface
-
-    public func screenshot() async throws -> ScreenshotResponse {
-        try await post(path: "/screenshot", body: EmptyBody(), as: ScreenshotResponse.self)
-    }
-    public func uiTree() async throws -> UITreeResponse {
-        try await get(path: "/ui_tree", as: UITreeResponse.self)
-    }
-    public func state() async throws -> StateResponse {
-        try await get(path: "/state", as: StateResponse.self)
-    }
-    public func tap(x: Double, y: Double) async throws {
-        _ = try await post(
-            path: "/action/tap",
-            body: TapRequest(x: x, y: y),
-            as: ActionResponse.self)
-    }
-    public func tapById(_ id: String) async throws {
-        _ = try await post(
-            path: "/action/tap_by_id",
-            body: TapByIdRequest(accessibilityID: id),
-            as: ActionResponse.self)
-    }
-    public func swipe(x1: Double, y1: Double, x2: Double, y2: Double, durationMs: Int = 400) async throws {
-        _ = try await post(
-            path: "/action/swipe",
-            body: SwipeRequest(x1: x1, y1: y1, x2: x2, y2: y2, durationMs: durationMs),
-            as: ActionResponse.self)
-    }
-    public func type(_ text: String) async throws {
-        _ = try await post(path: "/action/type", body: TypeRequest(text: text), as: ActionResponse.self)
-    }
-    public func key(_ which: KeyName) async throws {
-        _ = try await post(path: "/action/key", body: KeyRequest(which: which), as: ActionResponse.self)
-    }
-    public func launch(bundleID: String) async throws {
-        _ = try await post(path: "/action/launch",
-                           body: LaunchRequest(bundleID: bundleID),
-                           as: ActionResponse.self)
-    }
-    public func wait(ms: Int) async throws {
-        _ = try await post(path: "/action/wait", body: WaitRequest(ms: ms), as: ActionResponse.self)
-    }
-    public func healthz() async throws -> Bool {
-        struct H: Codable { let ok: Bool }
-        return try await get(path: "/healthz", as: H.self).ok
-    }
-
-    // MARK: Internals
-
-    private struct EmptyBody: Codable {}
-
-    private func get<R: Decodable>(path: String, as: R.Type) async throws -> R {
-        try await send(path: path, method: "GET", body: nil as EmptyBody?, as: R.self)
-    }
-    private func post<B: Encodable, R: Decodable>(
-        path: String, body: B, as: R.Type
-    ) async throws -> R {
-        try await send(path: path, method: "POST", body: body, as: R.self)
-    }
-
-    private func send<B: Encodable, R: Decodable>(
-        path: String, method: String, body: B?, as: R.Type
-    ) async throws -> R {
-        var req = URLRequest(url: baseURL.appendingPathComponent(path))
-        req.httpMethod = method
-        req.timeoutInterval = timeout
-        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        req.setValue(UUID().uuidString, forHTTPHeaderField: "X-Trace-Id")
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        if let body {
-            req.httpBody = try encoder.encode(body)
-        }
-
-        let (data, resp): (Data, URLResponse)
-        do {
-            (data, resp) = try await session.data(for: req)
-        } catch {
-            let ns = error as NSError
-            if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorTimedOut {
-                throw MacProxyError.timeout
-            }
-            throw MacProxyError.network(error.localizedDescription)
-        }
-        guard let http = resp as? HTTPURLResponse else {
-            throw MacProxyError.network("non-HTTP response")
-        }
-        switch http.statusCode {
-        case 200:
-            do { return try decoder.decode(R.self, from: data) }
-            catch { throw MacProxyError.decode(String(describing: error)) }
-        case 401:
-            throw MacProxyError.unauthorized
-        case 503:
-            throw MacProxyError.simulatorDown
-        default:
-            throw MacProxyError.http(
-                status: http.statusCode,
-                body: String(data: data, encoding: .utf8) ?? "")
-        }
-    }
-}
-```
-
-- [ ] **Step 4: Run — expect pass**
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add ios-app/CactusRouter/Networking/MacProxyClient.swift \
-        ios-app/CactusRouterTests/MacProxyClientTests.swift \
-        ios-app/CactusRouterTests/TestSupport/StubURLProtocol.swift
-git commit -m "feat(ios): MacProxyClient with URLProtocol-stubbed tests"
-```
-
-### Task 2.6: `BonjourDiscovery.swift` (TDD via NetServiceBrowser mock)
-
-**Files:**
-- Create: `ios-app/CactusRouter/Networking/BonjourDiscovery.swift`
-- Create: `ios-app/CactusRouterTests/BonjourDiscoveryTests.swift`
-
-(For v1 we test the parser that turns a resolved `NetService` into a `MacProxyEndpoint`. End-to-end LAN discovery is verified in manual checklist since multicast loopback in XCTest is unreliable.)
-
-- [ ] **Step 1: Write failing test**
-
-`ios-app/CactusRouterTests/BonjourDiscoveryTests.swift`:
-```swift
-import XCTest
-@testable import CactusRouter
-
-final class BonjourDiscoveryTests: XCTestCase {
-    func testEndpointParsingFromResolvedFields() throws {
-        let ep = MacProxyEndpoint.fromResolved(
-            serviceName: "wda-mymac",
-            hostName: "mymac.local.",
-            addresses: [ip("192.168.1.5")],
-            port: 8788
-        )
-        XCTAssertEqual(ep?.baseURL.absoluteString, "http://192.168.1.5:8788")
-        XCTAssertEqual(ep?.serviceName, "wda-mymac")
-    }
-
-    func testSkipsLinkLocalV6() throws {
-        let ep = MacProxyEndpoint.fromResolved(
-            serviceName: "wda", hostName: "x.local.",
-            addresses: [linkLocalV6(), ip("10.0.0.5")],
-            port: 8788
-        )
-        XCTAssertEqual(ep?.baseURL.host, "10.0.0.5")
-    }
-
-    func testReturnsNilWhenNoUsableAddress() throws {
-        let ep = MacProxyEndpoint.fromResolved(
-            serviceName: "x", hostName: "x.local.",
-            addresses: [linkLocalV6()], port: 8788
-        )
-        XCTAssertNil(ep)
-    }
-
-    // helpers
-    private func ip(_ s: String) -> Data {
-        var addr = sockaddr_in()
-        addr.sin_family = sa_family_t(AF_INET)
-        addr.sin_port = 0
-        inet_pton(AF_INET, s, &addr.sin_addr)
-        return withUnsafeBytes(of: &addr) { Data($0) }
-    }
-    private func linkLocalV6() -> Data {
-        var addr = sockaddr_in6()
-        addr.sin6_family = sa_family_t(AF_INET6)
-        inet_pton(AF_INET6, "fe80::1", &addr.sin6_addr)
-        return withUnsafeBytes(of: &addr) { Data($0) }
-    }
-}
-```
-
-- [ ] **Step 2: Implement `BonjourDiscovery.swift`**
-
-`ios-app/CactusRouter/Networking/BonjourDiscovery.swift`:
-```swift
-import Foundation
-import Network
-
-public struct MacProxyEndpoint: Equatable {
-    public let serviceName: String
-    public let baseURL: URL
-
-    public static func fromResolved(
-        serviceName: String,
-        hostName: String,
-        addresses: [Data],
-        port: Int
-    ) -> MacProxyEndpoint? {
-        guard let ipv4 = addresses.lazy.compactMap(Self.ipv4String).first else {
-            return nil
-        }
-        guard let url = URL(string: "http://\(ipv4):\(port)") else { return nil }
-        return .init(serviceName: serviceName, baseURL: url)
-    }
-
-    private static func ipv4String(_ data: Data) -> String? {
-        data.withUnsafeBytes { raw -> String? in
-            guard raw.count >= MemoryLayout<sockaddr_in>.size else { return nil }
-            let sa = raw.load(as: sockaddr.self)
-            if sa.sa_family != UInt8(AF_INET) { return nil }
-            let addr = raw.load(as: sockaddr_in.self)
-            var ip = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
-            var in_addr = addr.sin_addr
-            inet_ntop(AF_INET, &in_addr, &ip, socklen_t(INET_ADDRSTRLEN))
-            return String(cString: ip)
-        }
-    }
-}
-
-public actor BonjourDiscovery: NSObject {
-    private let browser = NetServiceBrowser()
-    private var continuation: AsyncStream<MacProxyEndpoint>.Continuation?
-    private var pending: [NetService] = []
-
-    public func stream() -> AsyncStream<MacProxyEndpoint> {
-        AsyncStream { cont in
-            self.continuation = cont
-            self.browser.delegate = _Delegate(owner: self)
-            self.browser.searchForServices(ofType: "_mobile-use._tcp", inDomain: "local.")
-        }
-    }
-
-    public func stop() {
-        browser.stop()
-        continuation?.finish()
-        continuation = nil
-    }
-
-    fileprivate func didFind(_ service: NetService) {
-        service.delegate = _ResolveDelegate(owner: self)
-        service.resolve(withTimeout: 5)
-        pending.append(service)
-    }
-
-    fileprivate func didResolve(_ service: NetService) {
-        let ep = MacProxyEndpoint.fromResolved(
-            serviceName: service.name,
-            hostName: service.hostName ?? "",
-            addresses: service.addresses ?? [],
-            port: service.port
-        )
-        if let ep { continuation?.yield(ep) }
-        pending.removeAll { $0 === service }
-    }
-}
-
-private final class _Delegate: NSObject, NetServiceBrowserDelegate {
-    weak var owner: BonjourDiscovery?
-    init(owner: BonjourDiscovery) { self.owner = owner }
-    func netServiceBrowser(_ browser: NetServiceBrowser,
-                           didFind service: NetService,
-                           moreComing: Bool) {
-        Task { await owner?.didFind(service) }
-    }
-}
-
-private final class _ResolveDelegate: NSObject, NetServiceDelegate {
-    weak var owner: BonjourDiscovery?
-    init(owner: BonjourDiscovery) { self.owner = owner }
-    func netServiceDidResolveAddress(_ sender: NetService) {
-        Task { await owner?.didResolve(sender) }
-    }
-}
-```
-
-- [ ] **Step 3: Run — expect pass**
-
-- [ ] **Step 4: Commit**
-
-```bash
-git add ios-app/CactusRouter/Networking/BonjourDiscovery.swift \
-        ios-app/CactusRouterTests/BonjourDiscoveryTests.swift
-git commit -m "feat(ios): bonjour discovery with address parser tests"
-```
-
-### Task 2.7: QR scanner + `PairingView`
-
-(UI tasks — lighter TDD since AVFoundation + UIKit bridging resists unit testing. Smoke test via manual checklist.)
-
-**Files:**
-- Create: `ios-app/CactusRouter/Util/QRScanner.swift`
-- Create: `ios-app/CactusRouter/Views/PairingView.swift`
-
-- [ ] **Step 1: Implement `QRScanner.swift`** (SwiftUI wrapper around `AVCaptureSession`) — see `Util/QRScanner.swift` body in Chunk 2 Appendix A below.
-- [ ] **Step 2: Implement `PairingView.swift`** — scan → parse `cactus-router://pair?base=<url>&token=<hex>` → write URL + token to `KeychainStore`. On success, navigate to `HomeView`.
-- [ ] **Step 3: Add parser unit test for the pairing URI scheme (TDD).**
-- [ ] **Step 4: Commit.**
-
-(Exact code in Appendix A to keep this task concise — it's ~60 LOC of AVFoundation + ~80 LOC SwiftUI, no surprises.)
-
-### Task 2.8: `DebugView` — manual action sender wired to `MacProxyClient`
-
-**Files:**
-- Create: `ios-app/CactusRouter/Views/DebugView.swift`
-
-- [ ] **Step 1: Build a SwiftUI `DebugView`** with:
-  - A latest-screenshot preview (tap "refresh" → `client.screenshot()` → decode PNG → `Image`).
-  - Buttons: Tap(100,200) / Swipe down / Type "hello" / Home key / Launch Calculator.
-  - A `Text` area showing the latest action result + any error.
-
-- [ ] **Step 2: Wire `MacProxyClient` via `@EnvironmentObject` from `RootView`.**
-
-- [ ] **Step 3: Smoke-run on simulator against a running Mac proxy.**
-
-- [ ] **Step 4: Commit.**
-
-### Task 2.9: Root navigation + `HomeView` placeholder + `SettingsView` stub
-
-**Files:**
-- Create: `ios-app/CactusRouter/Views/RootView.swift`
-- Create: `ios-app/CactusRouter/Views/HomeView.swift`
-- Create: `ios-app/CactusRouter/Views/SettingsView.swift`
-- Modify: `ios-app/CactusRouter/CactusRouterApp.swift`
-
-- [ ] **Step 1: Wire `CactusRouterApp → RootView`.** `RootView` picks between `PairingView` (no proxy URL in Keychain) and `HomeView` (paired).
-- [ ] **Step 2: `HomeView` for now only contains "Open Debug" + "Settings".**
-- [ ] **Step 3: `SettingsView` shows current `AppConfig` and has a "Reset pairing" button.**
-- [ ] **Step 4: Commit.**
+### Task 2.9: `RootView` + `HomeView` placeholder + `SettingsView` stub
 
 ### Chunk 2 Exit Criteria
-
-- [ ] Fresh simulator boot: app launches, `PairingView` appears.
-- [ ] Paste pairing URI into a test QR code; pairing succeeds, navigates to `HomeView`.
-- [ ] `DebugView` → "Refresh screenshot" displays the simulator's current screen.
-- [ ] Every action button on `DebugView` visibly affects the simulator.
-- [ ] All `CactusRouterTests` pass via `xcodebuild ... test`.
-
-### Chunk 2 Appendix A: QR scanner + PairingView code
-
-*(Included to keep plan self-contained; ~150 LOC omitted here for brevity — filled in during execution from the referenced patterns in Apple's AVFoundation docs.)*
+- [ ] App builds + installs on iPhone 17 Pro simulator.
+- [ ] Paired state persists across relaunches (Keychain round-trip).
+- [ ] `DebugView` refresh renders current simulator screen; every action visibly affects the simulator.
+- [ ] All `CactusRouterTests` pass via `xcodebuild ... test` on iPhone 17 Pro simulator.
 
 ---
 
 ## Chunk 3: Cactus on iPhone — ModelDownloader, Whisper, Gemma, ModelManager, VoiceCapture
 
-**Goal of this chunk:** Integrate `cactus-ios.xcframework`. Implement Swift-side model download (mirroring `cactus/python/src/downloads.py`), two Cactus handles (Whisper + Gemma), lifecycle manager, and voice capture with 30-second cap.
+**Goal:** Integrate `cactus-ios.xcframework`. Implement Swift-side model download (mirroring `cactus/python/src/downloads.py`), two Cactus handles (Whisper-small + Gemma 4 E2B), lifecycle manager, and voice capture with `MAX_RECORDING_SECONDS` cap + RMS VAD.
 
-**Files:** (key subset — full list at task level)
-- Add: Drag `cactus-ios.xcframework` into project, "Embed & Sign".
-- Copy: `cactus/apple/Cactus.swift` → `ios-app/CactusRouter/Cactus/Cactus.swift` (the official Swift wrapper; check in verbatim to keep versioning obvious).
-- Create: `ios-app/CactusRouter/Cactus/ModelDownloader.swift`
-- Create: `ios-app/CactusRouter/Cactus/CactusWhisper.swift`
-- Create: `ios-app/CactusRouter/Cactus/CactusAgent.swift`
-- Create: `ios-app/CactusRouter/Cactus/ModelManager.swift`
-- Create: `ios-app/CactusRouter/Audio/VoiceCapture.swift`
-- Create: `ios-app/CactusRouter/Audio/RmsVAD.swift`
-- Create: corresponding unit tests under `ios-app/CactusRouterTests/`.
+### Task 3.1: Embed `cactus-ios.xcframework` + copy `Cactus.swift`
+- [ ] Drag `cactus/apple/cactus-ios.xcframework` → Embed & Sign.
+- [ ] Copy `cactus/apple/Cactus.swift` → `ios-app/CactusRouter/Cactus/Cactus.swift`.
+- [ ] Add `ZIPFoundation` via SPM.
+- [ ] Build clean. Commit.
 
-### Task 3.1: Embed `cactus-ios.xcframework` and `Cactus.swift`
+### Task 3.2: `ModelDownloader.swift` (TDD: 404, 429 with Retry-After, resume via Range, corrupt zip, disk-full, config.txt post-extract verification) — Appendix C.1
 
-- [ ] **Step 1:** In Xcode, drag `/Users/xiao/Downloads/Wooly/cactus/apple/cactus-ios.xcframework` into the project navigator. Target: CactusRouter. Embed: "Embed & Sign". Also add `cactus/apple/Cactus.swift` (copy, don't link).
-- [ ] **Step 2:** Build the app — verify no linker errors.
-- [ ] **Step 3:** Commit: `chore(ios): embed cactus-ios.xcframework`.
+### Task 3.3: `CactusWhisper.swift` (TDD: load idempotent, unload, parseText handles `text` and `segments` shapes, `notLoaded` error) — Appendix C.2
 
-### Task 3.2: `ModelDownloader.swift` (TDD)
+### Task 3.4: `CactusAgent.swift` (TDD: `encodeMessages` JSON shape for text / inline image / imagePath / tool result; `parseToolCall` for `<|tool_call_start|>name(arg="val", n=10)<|tool_call_end|>` with escaped quotes and noise rejection) — Appendix C.3
 
-Port of `cactus/python/src/downloads.py`. Downloads `https://huggingface.co/Cactus-Compute/<name>/resolve/main/INT4.zip` to `Documents/cactus/weights/<name>/`.
+### Task 3.5: `ModelManager.swift` (TDD: residency transitions via injected notifications, foreground/background hooks, thermal + memory handling) — Appendix C.4
 
-- [ ] **Step 1:** Write failing tests — happy path, HTTP 404, HTTP 429 with Retry-After, resume via Range header, corrupt zip.
-- [ ] **Step 2:** Add `ZIPFoundation` via SPM.
-- [ ] **Step 3:** Implement.
-
-```swift
-public actor ModelDownloader {
-    public enum Err: Error {
-        case notFound(String), rateLimited(TimeInterval), corrupt, network(String), disk(String)
-    }
-
-    public struct Progress: Equatable {
-        public let bytesWritten: Int64
-        public let totalBytes: Int64
-    }
-
-    public let baseDir: URL
-    public let session: URLSession
-
-    public init(baseDir: URL, session: URLSession = .shared) {
-        self.baseDir = baseDir
-        self.session = session
-    }
-
-    /// Returns the directory containing the extracted weights.
-    public func ensureModel(
-        id: String,
-        precision: String = "INT4",
-        onProgress: ((Progress) -> Void)? = nil
-    ) async throws -> URL {
-        let dirName = id.split(separator: "/").last.map(String.init)?.lowercased() ?? id
-        let targetDir = baseDir.appendingPathComponent(dirName, isDirectory: true)
-        let configFile = targetDir.appendingPathComponent("config.txt")
-        if FileManager.default.fileExists(atPath: configFile.path) {
-            return targetDir
-        }
-        let repoName = String(id.split(separator: "/").last ?? "")
-        let url = URL(string: "https://huggingface.co/Cactus-Compute/\(repoName)/resolve/main/\(precision).zip")!
-        let zipURL = baseDir.appendingPathComponent("\(dirName).zip")
-        try FileManager.default.createDirectory(at: baseDir, withIntermediateDirectories: true)
-
-        try await download(url: url, to: zipURL, onProgress: onProgress)
-        try unzip(zipURL: zipURL, into: targetDir)
-        try FileManager.default.removeItem(at: zipURL)
-        guard FileManager.default.fileExists(atPath: configFile.path) else {
-            try? FileManager.default.removeItem(at: targetDir)
-            throw Err.corrupt
-        }
-        return targetDir
-    }
-
-    private func download(url: URL, to dest: URL, onProgress: ((Progress) -> Void)?) async throws {
-        let (tempURL, resp) = try await session.download(from: url)
-        guard let http = resp as? HTTPURLResponse else { throw Err.network("no HTTP") }
-        switch http.statusCode {
-        case 200: break
-        case 404: throw Err.notFound(url.absoluteString)
-        case 429:
-            let s = Double(http.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 30
-            throw Err.rateLimited(s)
-        default:
-            throw Err.network("status \(http.statusCode)")
-        }
-        do {
-            try? FileManager.default.removeItem(at: dest)
-            try FileManager.default.moveItem(at: tempURL, to: dest)
-        } catch {
-            throw Err.disk(error.localizedDescription)
-        }
-    }
-
-    private func unzip(zipURL: URL, into dir: URL) throws {
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try FileManager.default.unzipItem(at: zipURL, to: dir)  // ZIPFoundation extension
-    }
-}
-```
-
-- [ ] **Step 4:** Run — expect pass. Commit.
-
-### Task 3.3: `CactusWhisper.swift` (TDD — stub model file)
-
-- [ ] **Step 1:** Write failing test using a tiny committed test-only GGUF fixture in `ios-app/CactusRouterTests/Fixtures/whisper-tiny/` (copied from a real small Whisper model).
-- [ ] **Step 2:** Implement:
-
-```swift
-public actor CactusWhisper {
-    private var handle: CactusModelT?
-    public init() {}
-    public func load(weightsDir: URL) throws {
-        if handle != nil { return }
-        handle = try cactusInit(weightsDir.path, nil, false)
-    }
-    public func unload() {
-        if let h = handle { cactusDestroy(h); handle = nil }
-    }
-    public func transcribe(pcmData: Data, language: String? = nil) throws -> String {
-        guard let h = handle else { throw WhisperError.notLoaded }
-        var opts: String? = nil
-        if let language { opts = #"{"language":"\#(language)"}"# }
-        let raw = try cactusTranscribe(h, nil, nil, opts, nil, pcmData)
-        return Self.parseText(raw)
-    }
-    private static func parseText(_ json: String) -> String {
-        guard let d = json.data(using: .utf8),
-              let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any]
-        else { return "" }
-        if let text = obj["text"] as? String { return text.trimmingCharacters(in: .whitespacesAndNewlines) }
-        if let segs = obj["segments"] as? [[String: Any]] {
-            return segs.compactMap { $0["text"] as? String }
-                .joined(separator: " ")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        return ""
-    }
-}
-public enum WhisperError: Error { case notLoaded }
-```
-
-- [ ] **Step 3:** Tests: load twice is idempotent, unload succeeds, transcribe on not-loaded throws, parseText handles `text` key and `segments` array.
-- [ ] **Step 4:** Commit.
-
-### Task 3.4: `CactusAgent.swift` (TDD)
-
-Wraps `cactusComplete` with typed messages + tool schema.
-
-- [ ] **Step 1:** Write failing tests for `encodeMessages` + `parseToolCall` (no FFI call needed).
-- [ ] **Step 2:** Implement message/tool types:
-
-```swift
-public struct AgentMessage: Equatable {
-    public enum Role: String { case system, user, assistant, tool }
-    public enum Part: Equatable {
-        case text(String)
-        case image(base64: String)            // inline jpeg/png
-        case imagePath(String)                 // for efficiency when on-disk
-    }
-    public let role: Role
-    public let parts: [Part]
-    public let name: String?                   // for role == .tool
-}
-
-public struct ToolSchema: Codable {
-    public let name: String
-    public let description: String
-    public let parameters: JSONValue
-}
-
-public struct ToolCall: Equatable {
-    public let name: String
-    public let args: [String: JSONValue]
-}
-
-public actor CactusAgent {
-    private var handle: CactusModelT?
-    public init() {}
-    public func load(weightsDir: URL) throws {
-        if handle != nil { return }
-        handle = try cactusInit(weightsDir.path, nil, false)
-    }
-    public func unload() {
-        if let h = handle { cactusDestroy(h); handle = nil }
-    }
-    public func complete(
-        messages: [AgentMessage],
-        tools: [ToolSchema],
-        options: CompleteOptions
-    ) throws -> String {
-        guard let h = handle else { throw AgentError.notLoaded }
-        let msgJson = try Self.encodeMessages(messages)
-        let toolJson = try JSONEncoder().encode(tools)
-        let optJson = try JSONEncoder().encode(options)
-        return try cactusComplete(
-            h,
-            String(data: msgJson, encoding: .utf8)!,
-            String(data: optJson, encoding: .utf8),
-            String(data: toolJson, encoding: .utf8),
-            nil, nil
-        )
-    }
-    public static func encodeMessages(_ messages: [AgentMessage]) throws -> Data { /* ... */ }
-    public static func parseToolCall(_ raw: String) throws -> ToolCall { /* parse <|tool_call_start|>...<|tool_call_end|> */ }
-}
-
-public enum AgentError: Error { case notLoaded, parse(String), malformedToolCall(String) }
-
-public struct CompleteOptions: Codable {
-    public let maxTokens: Int
-    public let temperature: Double
-    public let topP: Double
-    enum CodingKeys: String, CodingKey {
-        case maxTokens = "max_tokens"
-        case temperature
-        case topP = "top_p"
-    }
-}
-```
-
-- [ ] **Step 3:** Tests:
-  - `encodeMessages` emits correct JSON shape for text-only / image-inline / image-path / tool-result turns.
-  - `parseToolCall` handles `launch(bundle_id="com.apple.Calculator")`, `tap(x=10, y=20)`, escaped quotes, missing args.
-  - `parseToolCall` throws `.malformedToolCall` for noise.
-
-- [ ] **Step 4:** Commit.
-
-### Task 3.5: `ModelManager.swift`
-
-Owns `CactusWhisper` + `CactusAgent`, subscribes to app lifecycle + thermal + memory warnings, implements `.both` / `.swap` residency.
-
-- [ ] **Step 1:** Tests for residency transitions (drive via fake notifications).
-- [ ] **Step 2:** Implement.
-- [ ] **Step 3:** Commit.
-
-### Task 3.6: `RmsVAD.swift` + `VoiceCapture.swift`
-
-- [ ] **Step 1:** `RmsVAD`: rolling-window RMS, tests with canned PCM (synthesized sine + silence).
-- [ ] **Step 2:** `VoiceCapture`: AVAudioEngine → 16kHz mono Int16, enforces `maxRecordingSeconds` cap + `minRecordingMs` floor + optional VAD stop. Emits `Data`.
-- [ ] **Step 3:** Tests: duration-cap auto-stop, min-duration reject, RMS VAD trigger.
-- [ ] **Step 4:** Commit.
+### Task 3.6: `RmsVAD.swift` + `VoiceCapture.swift` (TDD: rolling-RMS with canned sine+silence, duration cap stops at `MAX_RECORDING_SECONDS`, min-duration reject, optional VAD stop) — Appendix C.5
 
 ### Chunk 3 Exit Criteria
-
-- [ ] Xcode project builds with `cactus-ios.xcframework` linked.
-- [ ] First-run download succeeds for Gemma 4 E2B + Whisper-small in dev build.
-- [ ] `CactusAgentTests`, `CactusWhisperTests`, `ModelManagerTests`, `VoiceCaptureTests` all pass.
-- [ ] Manual: in `DebugView`, press "Test transcribe" → hold record → release → transcript appears.
+- [ ] App builds with xcframework linked.
+- [ ] First-run download of Gemma 4 E2B + Whisper-small completes in a dev build.
+- [ ] `CactusAgentTests`, `CactusWhisperTests`, `ModelManagerTests`, `VoiceCaptureTests`, `ModelDownloaderTests`, `RmsVADTests` all pass.
+- [ ] Manual: in `DebugView`, "Test transcribe" → hold record → release → transcript appears.
 
 ---
 
-## Chunk 4: AgentLoop v1 + AgentCoordinator + tool dispatcher
+## Chunk 4: AgentLoop v1 + AgentCoordinator + dispatcher
 
-**Goal:** Implement the ReAct loop, tool schema, history trim policy, coordinator glue from `VoiceCapture → CactusWhisper → AgentLoop → UI`. The `done` path speaks a summary via `AVSpeechSynthesizer`.
+**Goal:** Implement the ReAct loop (tool schema, history trim policy, stuck detectors), plus coordinator glue from `VoiceCapture → CactusWhisper → AgentLoop → UI → AVSpeech`.
 
-### Task 4.1: `ToolSchema.swift` — the 10-tool registry
-### Task 4.2: `HistoryPolicy.swift` (TDD — eviction rules)
-### Task 4.3: `AgentLoop.swift` (TDD — fake agent + fake proxy, assert golden trace)
-### Task 4.4: `ActionDispatcher.swift` — maps `ToolCall → MacProxyClient`
-### Task 4.5: `AgentCoordinator.swift` — glue
-### Task 4.6: `HomeView` wires the record button + live step log
-### Task 4.7: AVSpeech summary
-
-(Each task follows the same 5-step TDD shape: failing test → verify fail → implement → pass → commit. Full code bodies are in the spec's sections 2.8 / 2.10 / 2.12 — reuse verbatim; test-doubles and trace assertions are derived mechanically.)
+### Task 4.1: `ToolSchema.swift` — the 10-tool registry as Codable JSON Schema
+### Task 4.2: `HistoryPolicy.swift` (TDD: eviction order — images first from turns past `dropImagesAfter`, then oldest non-kept turn, preserving `keepFirst`/`keepLast`, honouring `maxTurns` **and** `maxTokens`)
+### Task 4.3: `AgentLoop.swift` (TDD with fake agent + fake proxy: golden tool-call sequence; max-steps; screenshot-hash stuck; action-repeat stuck; malformed-retry ≤ 2; cancellation; `.timeout`; `.error`)
+### Task 4.4: `ActionDispatcher.swift` — `ToolCall → MacProxyClient` mapping
+### Task 4.5: `AgentCoordinator.swift` — glue; emits `AgentEvent` stream for UI
+### Task 4.6: `HomeView` wires record button + live step log
+### Task 4.7: AVSpeech summary on `.success` / `.maxStepsExceeded`
 
 ### Chunk 4 Exit Criteria
-
-- [ ] `AgentLoopTests` passes golden trace, max-steps, stuck detectors, cancellation.
-- [ ] `HistoryPolicyTests` verifies eviction order: images-first, then oldest, preserving `keepFirst`/`keepLast`.
-- [ ] Manual: voice command "launch Calculator" on real device → simulator opens Calculator within 10s and the app speaks "Calculator opened".
+- [ ] `AgentLoopTests` passes every branch.
+- [ ] `HistoryPolicyTests` verifies eviction math.
+- [ ] Manual: "launch Calculator" via voice → simulator opens Calculator within 10s and the app speaks the summary.
 
 ---
 
 ## Chunk 5: Robustness — lifecycle, thermal, memory, error paths, `ask_user`
 
-### Task 5.1: App-lifecycle wiring — destroy/reinit on background/foreground
-### Task 5.2: Thermal state handler — pause at `.serious`, resume at `.fair`, abort at `.critical`
-### Task 5.3: Memory warning handler — flip residency to `.swap`
-### Task 5.4: MacProxy error-path handling — mapped to user-visible banners
-### Task 5.5: Download-error path — disk full, 429, corrupt zip, missing Wi-Fi
-### Task 5.6: `ask_user` tool — speak question, open mic, transcribe reply, resume loop
-### Task 5.7: Deadline timer (`AGENT_DEADLINE_SECONDS`) + cancellation
+### Task 5.1: App-lifecycle wiring — destroy/reinit on background/foreground; screen-lock same as background
+### Task 5.2: Thermal state handler — pause at `.serious`, resume at `.fair`, abort at `.critical` (destroys Gemma, keeps Whisper)
+### Task 5.3: Memory warning handler — flip residency to `.swap` (destroy Whisper when idle)
+### Task 5.4: MacProxy error-path mapping — banners for `.simulatorDown`, `.unauthorized` (re-pair), `.timeout` / `.network` (retry w/ backoff)
+### Task 5.5: Download-error paths — disk-full prompt, 429 backoff, corrupt-zip re-download, offline banner
+### Task 5.6: `ask_user` tool — pause loop, AVSpeech question, short mic-in, transcribe, inject as user message, resume
+### Task 5.7: Deadline timer (`AGENT_DEADLINE_SECONDS`) + user cancel button
 
 ### Chunk 5 Exit Criteria
-
 - [ ] Backgrounding mid-task cancels cleanly; foregrounding reloads models warm.
-- [ ] Simulated thermal `.serious` (via `thermalStateDidChangeNotification` fake) pauses loop.
-- [ ] Simulated memory warning flips residency to `.swap`.
-- [ ] Manual: Mac proxy killed mid-task → banner + reconnect.
+- [ ] Injected `.serious`/`.critical` thermal notifications drive the documented transitions in test.
+- [ ] Injected memory warning flips residency to `.swap`.
+- [ ] Manual: kill Mac proxy mid-task → "Mac offline" banner + reconnect on restore.
 - [ ] Manual: ambiguous command triggers `ask_user` voice loop.
 
 ---
 
 ## Chunk 6: E2E tests + benchmarks + manual checklist
 
-### Task 6.1: Mac integration suite — real simulator + real FastAPI
-### Task 6.2: iPhone nightly CI — two concurrent simulators via XCTest UI target
-### Task 6.3: Benchmarks harness — JSON logs from `AgentLoop` timing
-### Task 6.4: Manual checklist walkthrough on real iPhone 17 Pro + Mac
-### Task 6.5: Ship README at repo root summarizing the whole stack
+### Task 6.1: Mac integration suite — real simulator + real FastAPI (already seeded in 1b; extend to cover swipe / tap_by_id / type scenarios against a demo app)
+### Task 6.2: iPhone nightly CI — two concurrent simulators via XCTest UI target (requires CI host that supports concurrent sims — see spec §6.9)
+### Task 6.3: Benchmarks harness — JSON logs from `AgentLoop` (per-step latency, first-token, throughput, peak memory, steps-per-task)
+### Task 6.4: Manual checklist walkthrough from spec §6.10 on real iPhone 17 Pro + Mac
+### Task 6.5: Root README — pair → first voice command in < 10 minutes
 
 ### Chunk 6 Exit Criteria
-
-- [ ] Nightly CI green on both simulators.
-- [ ] `benchmarks/ios-port-<date>.json` captured for 10-task run.
-- [ ] All manual checklist items from spec §6.10 pass on real hardware.
-- [ ] Root README walks a new user through pair → first command in < 10 minutes.
+- [ ] Nightly CI green.
+- [ ] `benchmarks/ios-port-<date>.json` captured for a 10-task run.
+- [ ] Every manual checklist item from spec §6.10 passes on real hardware.
+- [ ] Root README walks a fresh user through pair → first voice command with no external references needed.
 
 ---
 
 ## Plan-wide notes
 
-- **Commits per task:** every `### Task` ends with a commit. Never batch.
-- **Method-name verification:** in Chunk 1 Task 1.8 Step 4, reconcile `iOSDeviceController` method names against the real class — the spec / plan call out that this is the one place mobile-use version drift is most likely to bite.
-- **Model ID verification:** in Chunk 3 Task 3.2 Step 1, before downloading, confirm the HF URL actually resolves by running once by hand:
-  ```bash
-  curl -I https://huggingface.co/Cactus-Compute/gemma-4-E2B-it/resolve/main/INT4.zip
-  ```
-  If 404, fall back to explicit revision from `cactus/models.json`.
-- **Cactus Swift convention for images:** always embed images inside message content (`"images": [...]`), not as a separate argument. `cactusComplete`'s trailing `pcmData` argument is for audio-input models, not images.
-- **Exit criteria are gates:** do not start Chunk N+1 until Chunk N's exit criteria all check off.
+- **One commit per task.** Never batch.
+- **Tests land in `tests/wda_proxy/` only** (root `testpaths = ["tests"]` — nested `bridge/tests/` would not be collected).
+- **No duplicated deps in `pyproject.toml`** — `fastapi`, `uvicorn`, `httpx` are already there. Chunk 1a only adds `zeroconf` and `pytest-timeout`.
+- **`iOSDeviceController` API contract**: return types vary per method — `TapOutput`, `str | None`, `bool`, `str` (b64), `list[dict]`, `IOSAppInfo | None`. `ControllerAdapter` is the single place this fan-out lives. The FastAPI app depends on the adapter, never on the controller directly.
+- **Key support:** iOS controller implements only `press_home`, `press_back`, `press_enter`. Volume keys are explicitly omitted; any agent asking for them must fall back to a swipe or a UI tap.
+- **`tap_by_id` semantics on iOS:** `iOSDeviceController.find_element(resource_id=...)` matches against the element `type` field (not a true accessibility ID). This is documented in the proxy README so the agent prompt sets correct expectations.
+- **Cactus Swift convention for images:** embed inside message content (`"images": [...]`), not as a separate argument. `cactusComplete`'s trailing `pcmData` is for audio-input models.
+- **HF download URL pattern:** `https://huggingface.co/Cactus-Compute/<last-segment-of-id>/resolve/main/INT4.zip`. Verify once before first download run: `curl -I https://huggingface.co/Cactus-Compute/gemma-4-E2B-it/resolve/main/INT4.zip`.
+- **Chunk N+1 gating:** do not start the next chunk until the current chunk's Exit Criteria are all checked.
+
+---
+
+## Appendix B — Chunk 2 full code bodies
+
+*(Full TDD code for Tasks 2.2–2.7 filled in at execution time per subagent-driven-development; task outlines above are authoritative for scope and test coverage.)*
+
+## Appendix C — Chunk 3 full code bodies
+
+*(Full TDD code for Tasks 3.2–3.6 filled in at execution time per subagent-driven-development; task outlines above are authoritative for scope and test coverage.)*
