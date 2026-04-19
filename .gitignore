@@ -1,0 +1,13 @@
+.env
+wooly.db
+wooly.db-journal
+wooly.db-wal
+wooly.db-shm
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+uv.lock.backup
+cactus/weights/
+.DS_Store

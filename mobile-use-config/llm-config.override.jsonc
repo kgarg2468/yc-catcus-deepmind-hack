@@ -1,0 +1,14 @@
+// Copy this into the mobile-use working directory (or set MOBILE_USE_CONFIG_DIR)
+// to point every mobile-use planner role at a local Ollama server instead of cloud providers.
+//
+// Prereq:  ollama pull qwen2.5:7b qwen2.5:3b
+// Env:     OPENAI_BASE_URL=http://localhost:11434/v1  OPENAI_API_KEY=ollama
+{
+  "planner":      { "provider": "openai", "model": "qwen2.5:7b" },
+  "orchestrator": { "provider": "openai", "model": "qwen2.5:7b" },
+  "cortex":       { "provider": "openai", "model": "qwen2.5:7b" },
+  "executor":     { "provider": "openai", "model": "qwen2.5:3b" },
+  "contextor":    { "provider": "openai", "model": "qwen2.5:3b" },
+  "hopper":       { "provider": "openai", "model": "qwen2.5:3b" },
+  "outputter":    { "provider": "openai", "model": "qwen2.5:3b" }
+}
