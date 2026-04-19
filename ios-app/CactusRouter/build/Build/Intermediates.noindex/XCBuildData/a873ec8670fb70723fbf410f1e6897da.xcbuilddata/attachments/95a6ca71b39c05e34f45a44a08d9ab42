@@ -1,0 +1,149 @@
+{
+  "" : {
+    "diagnostics" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusRouter-primary.dia",
+    "emit-module-dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusRouter-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusRouter-primary-emit-module.dia",
+    "pch" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusRouter-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusRouter-primary.swiftdeps"
+  },
+  "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/CactusRouter/Agent/AgentCoordinator.swift" : {
+    "const-values" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/AgentCoordinator.swiftconstvalues",
+    "dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/AgentCoordinator.d",
+    "diagnostics" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/AgentCoordinator.dia",
+    "index-unit-output-path" : "/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/AgentCoordinator.o",
+    "llvm-bc" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/AgentCoordinator.bc",
+    "object" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/AgentCoordinator.o",
+    "swift-dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/AgentCoordinator.swiftdeps",
+    "swiftmodule" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/AgentCoordinator~partial.swiftmodule"
+  },
+  "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/CactusRouter/Agent/AgentLoop.swift" : {
+    "const-values" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/AgentLoop.swiftconstvalues",
+    "dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/AgentLoop.d",
+    "diagnostics" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/AgentLoop.dia",
+    "index-unit-output-path" : "/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/AgentLoop.o",
+    "llvm-bc" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/AgentLoop.bc",
+    "object" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/AgentLoop.o",
+    "swift-dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/AgentLoop.swiftdeps",
+    "swiftmodule" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/AgentLoop~partial.swiftmodule"
+  },
+  "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/CactusRouter/Agent/ToolCallParser.swift" : {
+    "const-values" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ToolCallParser.swiftconstvalues",
+    "dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ToolCallParser.d",
+    "diagnostics" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ToolCallParser.dia",
+    "index-unit-output-path" : "/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ToolCallParser.o",
+    "llvm-bc" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ToolCallParser.bc",
+    "object" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ToolCallParser.o",
+    "swift-dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ToolCallParser.swiftdeps",
+    "swiftmodule" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ToolCallParser~partial.swiftmodule"
+  },
+  "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/CactusRouter/Agent/ToolSchema.swift" : {
+    "const-values" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ToolSchema.swiftconstvalues",
+    "dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ToolSchema.d",
+    "diagnostics" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ToolSchema.dia",
+    "index-unit-output-path" : "/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ToolSchema.o",
+    "llvm-bc" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ToolSchema.bc",
+    "object" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ToolSchema.o",
+    "swift-dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ToolSchema.swiftdeps",
+    "swiftmodule" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ToolSchema~partial.swiftmodule"
+  },
+  "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/CactusRouter/Audio/VoiceCapture.swift" : {
+    "const-values" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/VoiceCapture.swiftconstvalues",
+    "dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/VoiceCapture.d",
+    "diagnostics" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/VoiceCapture.dia",
+    "index-unit-output-path" : "/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/VoiceCapture.o",
+    "llvm-bc" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/VoiceCapture.bc",
+    "object" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/VoiceCapture.o",
+    "swift-dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/VoiceCapture.swiftdeps",
+    "swiftmodule" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/VoiceCapture~partial.swiftmodule"
+  },
+  "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/CactusRouter/Cactus/Cactus.swift" : {
+    "const-values" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/Cactus.swiftconstvalues",
+    "dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/Cactus.d",
+    "diagnostics" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/Cactus.dia",
+    "index-unit-output-path" : "/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/Cactus.o",
+    "llvm-bc" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/Cactus.bc",
+    "object" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/Cactus.o",
+    "swift-dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/Cactus.swiftdeps",
+    "swiftmodule" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/Cactus~partial.swiftmodule"
+  },
+  "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/CactusRouter/Cactus/CactusAgent.swift" : {
+    "const-values" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusAgent.swiftconstvalues",
+    "dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusAgent.d",
+    "diagnostics" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusAgent.dia",
+    "index-unit-output-path" : "/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusAgent.o",
+    "llvm-bc" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusAgent.bc",
+    "object" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusAgent.o",
+    "swift-dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusAgent.swiftdeps",
+    "swiftmodule" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusAgent~partial.swiftmodule"
+  },
+  "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/CactusRouter/Cactus/CactusWhisper.swift" : {
+    "const-values" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusWhisper.swiftconstvalues",
+    "dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusWhisper.d",
+    "diagnostics" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusWhisper.dia",
+    "index-unit-output-path" : "/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusWhisper.o",
+    "llvm-bc" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusWhisper.bc",
+    "object" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusWhisper.o",
+    "swift-dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusWhisper.swiftdeps",
+    "swiftmodule" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusWhisper~partial.swiftmodule"
+  },
+  "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/CactusRouter/Cactus/ModelDownloader.swift" : {
+    "const-values" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ModelDownloader.swiftconstvalues",
+    "dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ModelDownloader.d",
+    "diagnostics" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ModelDownloader.dia",
+    "index-unit-output-path" : "/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ModelDownloader.o",
+    "llvm-bc" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ModelDownloader.bc",
+    "object" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ModelDownloader.o",
+    "swift-dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ModelDownloader.swiftdeps",
+    "swiftmodule" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ModelDownloader~partial.swiftmodule"
+  },
+  "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/CactusRouter/CactusRouterApp.swift" : {
+    "const-values" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusRouterApp.swiftconstvalues",
+    "dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusRouterApp.d",
+    "diagnostics" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusRouterApp.dia",
+    "index-unit-output-path" : "/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusRouterApp.o",
+    "llvm-bc" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusRouterApp.bc",
+    "object" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusRouterApp.o",
+    "swift-dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusRouterApp.swiftdeps",
+    "swiftmodule" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/CactusRouterApp~partial.swiftmodule"
+  },
+  "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/CactusRouter/MacProxyClient.swift" : {
+    "const-values" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/MacProxyClient.swiftconstvalues",
+    "dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/MacProxyClient.d",
+    "diagnostics" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/MacProxyClient.dia",
+    "index-unit-output-path" : "/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/MacProxyClient.o",
+    "llvm-bc" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/MacProxyClient.bc",
+    "object" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/MacProxyClient.o",
+    "swift-dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/MacProxyClient.swiftdeps",
+    "swiftmodule" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/MacProxyClient~partial.swiftmodule"
+  },
+  "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/CactusRouter/ProxyConfig.swift" : {
+    "const-values" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ProxyConfig.swiftconstvalues",
+    "dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ProxyConfig.d",
+    "diagnostics" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ProxyConfig.dia",
+    "index-unit-output-path" : "/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ProxyConfig.o",
+    "llvm-bc" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ProxyConfig.bc",
+    "object" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ProxyConfig.o",
+    "swift-dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ProxyConfig.swiftdeps",
+    "swiftmodule" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/ProxyConfig~partial.swiftmodule"
+  },
+  "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/CactusRouter/RootView.swift" : {
+    "const-values" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/RootView.swiftconstvalues",
+    "dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/RootView.d",
+    "diagnostics" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/RootView.dia",
+    "index-unit-output-path" : "/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/RootView.o",
+    "llvm-bc" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/RootView.bc",
+    "object" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/RootView.o",
+    "swift-dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/RootView.swiftdeps",
+    "swiftmodule" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/RootView~partial.swiftmodule"
+  },
+  "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/DerivedSources/GeneratedAssetSymbols.swift" : {
+    "const-values" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/GeneratedAssetSymbols.swiftconstvalues",
+    "dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/GeneratedAssetSymbols.d",
+    "diagnostics" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/GeneratedAssetSymbols.dia",
+    "index-unit-output-path" : "/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/GeneratedAssetSymbols.o",
+    "llvm-bc" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/GeneratedAssetSymbols.bc",
+    "object" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/GeneratedAssetSymbols.o",
+    "swift-dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/GeneratedAssetSymbols.swiftdeps",
+    "swiftmodule" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/CactusRouter.build/Debug-iphoneos/CactusRouter.build/Objects-normal/arm64/GeneratedAssetSymbols~partial.swiftmodule"
+  }
+}

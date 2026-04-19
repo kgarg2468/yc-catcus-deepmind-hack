@@ -1,0 +1,475 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		08B6CF15A66844BC25FFCF70 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1578D6CFDBD5FB29A1959827 /* Assets.xcassets */; };
+		17E1DEE0944B0077B0230D1C /* ToolSchema.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F23D45878FC7923279FC06F /* ToolSchema.swift */; };
+		2A951871DA09412BC20AB15C /* CactusWhisper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B9AA69D090BCED27E5FA327 /* CactusWhisper.swift */; };
+		4A273B4149D7225A06CB6D65 /* ProxyConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0948465910E2C67E25CAC91 /* ProxyConfig.swift */; };
+		52A658C46F8371F73C1CCB2F /* AgentLoop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01F07D081E586088E9A6A7B9 /* AgentLoop.swift */; };
+		592A90A37A6C2340ED3837A8 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B1318FD7364FF5C72D9433F /* RootView.swift */; };
+		5B2A544B808AB7EE22A92F6A /* VoiceCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D95E290524C556077F80C39 /* VoiceCapture.swift */; };
+		6133FFAE4648824F4B1B708B /* ModelDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = CED39BD0B7EB61FD42D3F44D /* ModelDownloader.swift */; };
+		6AF40B10FC4B378FB9D6D116 /* cactus-ios.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 55417F9971E16736F0CD69B1 /* cactus-ios.xcframework */; };
+		7A64EE76098E3FC2DFAB59B1 /* MacProxyClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05208E4BC330DE70873236CE /* MacProxyClient.swift */; };
+		88DE0D2CA8D7411A1D2B64A3 /* ToolCallParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AEAABF36D29E2BA441E010F /* ToolCallParser.swift */; };
+		975118C3840DF81FFA99BF18 /* cactus-ios.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 55417F9971E16736F0CD69B1 /* cactus-ios.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		BE64A362DD28B70F1F7D939D /* AgentCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5EB8A041C0C5D0FD1F65AEC /* AgentCoordinator.swift */; };
+		C7EF779A49ACACEC4E99EF1A /* CactusRouterApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9156C33FECCA5AB4D8EB7E73 /* CactusRouterApp.swift */; };
+		CF76FCB529639DCB63FC7357 /* Cactus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 351829994491F3D7119188E8 /* Cactus.swift */; };
+		EEC766ED998FB1A0B86928CE /* CactusAgent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 983049883E685C6304C948A2 /* CactusAgent.swift */; };
+		F0EF8D0F2910C1626FF52521 /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = 8A10D34C36728B4608838AA6 /* ZIPFoundation */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		3D3B0ABD49CF9D45DA3D431E /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				975118C3840DF81FFA99BF18 /* cactus-ios.xcframework in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		01F07D081E586088E9A6A7B9 /* AgentLoop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentLoop.swift; sourceTree = "<group>"; };
+		05208E4BC330DE70873236CE /* MacProxyClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacProxyClient.swift; sourceTree = "<group>"; };
+		1578D6CFDBD5FB29A1959827 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		1D95E290524C556077F80C39 /* VoiceCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCapture.swift; sourceTree = "<group>"; };
+		351829994491F3D7119188E8 /* Cactus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cactus.swift; sourceTree = "<group>"; };
+		3AEAABF36D29E2BA441E010F /* ToolCallParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolCallParser.swift; sourceTree = "<group>"; };
+		55417F9971E16736F0CD69B1 /* cactus-ios.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = "cactus-ios.xcframework"; path = "Vendor/cactus-ios.xcframework"; sourceTree = "<group>"; };
+		5F23D45878FC7923279FC06F /* ToolSchema.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolSchema.swift; sourceTree = "<group>"; };
+		716E1428C9A433BBB6D8B980 /* CactusRouter.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = CactusRouter.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7B9AA69D090BCED27E5FA327 /* CactusWhisper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CactusWhisper.swift; sourceTree = "<group>"; };
+		8B1318FD7364FF5C72D9433F /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		9156C33FECCA5AB4D8EB7E73 /* CactusRouterApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CactusRouterApp.swift; sourceTree = "<group>"; };
+		983049883E685C6304C948A2 /* CactusAgent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CactusAgent.swift; sourceTree = "<group>"; };
+		B0322C49F6119A5C02C0C592 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		B5EB8A041C0C5D0FD1F65AEC /* AgentCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentCoordinator.swift; sourceTree = "<group>"; };
+		CED39BD0B7EB61FD42D3F44D /* ModelDownloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelDownloader.swift; sourceTree = "<group>"; };
+		F0948465910E2C67E25CAC91 /* ProxyConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProxyConfig.swift; sourceTree = "<group>"; };
+		F9484269BE5E049C59989833 /* .gitkeep */ = {isa = PBXFileReference; path = .gitkeep; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		8C72770ADEAE19F1D01784D7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6AF40B10FC4B378FB9D6D116 /* cactus-ios.xcframework in Frameworks */,
+				F0EF8D0F2910C1626FF52521 /* ZIPFoundation in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		38CAC8D6C334B12199233A0B /* Audio */ = {
+			isa = PBXGroup;
+			children = (
+				1D95E290524C556077F80C39 /* VoiceCapture.swift */,
+			);
+			path = Audio;
+			sourceTree = "<group>";
+		};
+		76397CF774972909E5EDBCC1 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				716E1428C9A433BBB6D8B980 /* CactusRouter.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		763E0644227CCDBF8472F30F /* Agent */ = {
+			isa = PBXGroup;
+			children = (
+				B5EB8A041C0C5D0FD1F65AEC /* AgentCoordinator.swift */,
+				01F07D081E586088E9A6A7B9 /* AgentLoop.swift */,
+				3AEAABF36D29E2BA441E010F /* ToolCallParser.swift */,
+				5F23D45878FC7923279FC06F /* ToolSchema.swift */,
+			);
+			path = Agent;
+			sourceTree = "<group>";
+		};
+		821747A15E709C46AAB3FCB5 /* Cactus */ = {
+			isa = PBXGroup;
+			children = (
+				351829994491F3D7119188E8 /* Cactus.swift */,
+				983049883E685C6304C948A2 /* CactusAgent.swift */,
+				7B9AA69D090BCED27E5FA327 /* CactusWhisper.swift */,
+				CED39BD0B7EB61FD42D3F44D /* ModelDownloader.swift */,
+			);
+			path = Cactus;
+			sourceTree = "<group>";
+		};
+		9D92F4E2E8B27CD6DF9649D7 = {
+			isa = PBXGroup;
+			children = (
+				D59DEBC4CB26D89A02BAAC92 /* CactusRouter */,
+				D41BC5A07103606FE1FF874B /* Frameworks */,
+				76397CF774972909E5EDBCC1 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		BBA8B52458A24A3B9001FABB /* Preview Content */ = {
+			isa = PBXGroup;
+			children = (
+				F9484269BE5E049C59989833 /* .gitkeep */,
+			);
+			path = "Preview Content";
+			sourceTree = "<group>";
+		};
+		D41BC5A07103606FE1FF874B /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				55417F9971E16736F0CD69B1 /* cactus-ios.xcframework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		D59DEBC4CB26D89A02BAAC92 /* CactusRouter */ = {
+			isa = PBXGroup;
+			children = (
+				1578D6CFDBD5FB29A1959827 /* Assets.xcassets */,
+				9156C33FECCA5AB4D8EB7E73 /* CactusRouterApp.swift */,
+				B0322C49F6119A5C02C0C592 /* Info.plist */,
+				05208E4BC330DE70873236CE /* MacProxyClient.swift */,
+				F0948465910E2C67E25CAC91 /* ProxyConfig.swift */,
+				8B1318FD7364FF5C72D9433F /* RootView.swift */,
+				763E0644227CCDBF8472F30F /* Agent */,
+				38CAC8D6C334B12199233A0B /* Audio */,
+				821747A15E709C46AAB3FCB5 /* Cactus */,
+				BBA8B52458A24A3B9001FABB /* Preview Content */,
+			);
+			path = CactusRouter;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		F0E4FED89DC5C1345B3605C4 /* CactusRouter */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EC51522940E4A85D7DD545A0 /* Build configuration list for PBXNativeTarget "CactusRouter" */;
+			buildPhases = (
+				6588574B4FDB90FEEE8A0EB2 /* Sources */,
+				1760FA31F98EF84B9F499332 /* Resources */,
+				8C72770ADEAE19F1D01784D7 /* Frameworks */,
+				3D3B0ABD49CF9D45DA3D431E /* Embed Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CactusRouter;
+			packageProductDependencies = (
+				8A10D34C36728B4608838AA6 /* ZIPFoundation */,
+			);
+			productName = CactusRouter;
+			productReference = 716E1428C9A433BBB6D8B980 /* CactusRouter.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		119E1336C04607978F483219 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 2610;
+				TargetAttributes = {
+					F0E4FED89DC5C1345B3605C4 = {
+						DevelopmentTeam = L22KHZWT5S;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 09634347478875933B6A5E91 /* Build configuration list for PBXProject "CactusRouter" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 9D92F4E2E8B27CD6DF9649D7;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				5CAAFC9ED46837840B45E271 /* XCRemoteSwiftPackageReference "ZIPFoundation" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 76397CF774972909E5EDBCC1 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				F0E4FED89DC5C1345B3605C4 /* CactusRouter */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		1760FA31F98EF84B9F499332 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				08B6CF15A66844BC25FFCF70 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		6588574B4FDB90FEEE8A0EB2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BE64A362DD28B70F1F7D939D /* AgentCoordinator.swift in Sources */,
+				52A658C46F8371F73C1CCB2F /* AgentLoop.swift in Sources */,
+				CF76FCB529639DCB63FC7357 /* Cactus.swift in Sources */,
+				EEC766ED998FB1A0B86928CE /* CactusAgent.swift in Sources */,
+				C7EF779A49ACACEC4E99EF1A /* CactusRouterApp.swift in Sources */,
+				2A951871DA09412BC20AB15C /* CactusWhisper.swift in Sources */,
+				7A64EE76098E3FC2DFAB59B1 /* MacProxyClient.swift in Sources */,
+				6133FFAE4648824F4B1B708B /* ModelDownloader.swift in Sources */,
+				4A273B4149D7225A06CB6D65 /* ProxyConfig.swift in Sources */,
+				592A90A37A6C2340ED3837A8 /* RootView.swift in Sources */,
+				88DE0D2CA8D7411A1D2B64A3 /* ToolCallParser.swift in Sources */,
+				17E1DEE0944B0077B0230D1C /* ToolSchema.swift in Sources */,
+				5B2A544B808AB7EE22A92F6A /* VoiceCapture.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		05596A863755CC96497FE9F4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 2;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = L22KHZWT5S;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.0.2;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		23FEC63A193F389581B6071A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_ASSET_PATHS = "\"CactusRouter/Preview Content\"";
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"Vendor\"",
+				);
+				INFOPLIST_FILE = CactusRouter/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = "-ObjC";
+				PRODUCT_BUNDLE_IDENTIFIER = info.orcanet.CactusRouter;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		2FE66053A5363CBA9C5E6D7C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_ASSET_PATHS = "\"CactusRouter/Preview Content\"";
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"Vendor\"",
+				);
+				INFOPLIST_FILE = CactusRouter/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = "-ObjC";
+				PRODUCT_BUNDLE_IDENTIFIER = info.orcanet.CactusRouter;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		DABC4178EB2899E79C8718CC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 2;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = L22KHZWT5S;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.0.2;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		09634347478875933B6A5E91 /* Build configuration list for PBXProject "CactusRouter" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DABC4178EB2899E79C8718CC /* Debug */,
+				05596A863755CC96497FE9F4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EC51522940E4A85D7DD545A0 /* Build configuration list for PBXNativeTarget "CactusRouter" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2FE66053A5363CBA9C5E6D7C /* Debug */,
+				23FEC63A193F389581B6071A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		5CAAFC9ED46837840B45E271 /* XCRemoteSwiftPackageReference "ZIPFoundation" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/weichsel/ZIPFoundation";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.9.19;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		8A10D34C36728B4608838AA6 /* ZIPFoundation */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5CAAFC9ED46837840B45E271 /* XCRemoteSwiftPackageReference "ZIPFoundation" */;
+			productName = ZIPFoundation;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 119E1336C04607978F483219 /* Project object */;
+}

@@ -1,0 +1,58 @@
+0a1
+> #include "kernel/kernel_fp16_compat.h"
+25,30c26,29
+<         int8x8_t b_lo = vget_low_s8(b);
+<         int8x8_t b_hi = vget_high_s8(b);
+< 
+<         int16x8_t prod_lo = vmull_s8(b_lo, a_pattern);
+<         int16x8_t prod_hi = vmull_s8(b_hi, a_pattern);
+< 
+---
+>         // Optimised DOTPROD fallback for Pi 4 (A72): 4 instructions vs original 8.
+>         // Uses vpaddq_s32 (ARMv8-A baseline) to fuse the cross-lane reduction.
+>         int16x8_t prod_lo = vmull_s8(vget_low_s8(b), a_pattern);
+>         int16x8_t prod_hi = vmull_s8(vget_high_s8(b), a_pattern);
+33,37c32
+< 
+<         int32x2_t final_lo = vpadd_s32(vget_low_s32(sum_lo), vget_high_s32(sum_lo));
+<         int32x2_t final_hi = vpadd_s32(vget_low_s32(sum_hi), vget_high_s32(sum_hi));
+< 
+<         return vaddq_s32(acc, vcombine_s32(final_lo, final_hi));
+---
+>         return vaddq_s32(acc, vpaddq_s32(sum_lo, sum_hi));
+70,72c65,67
+<     float16x4_t sum4 = vadd_f16(lo, hi);
+<     float16x4_t sum2 = vadd_f16(sum4, vext_f16(sum4, sum4, 2));
+<     float16x4_t sum1 = vadd_f16(sum2, vext_f16(sum2, sum2, 1));
+---
+>     float16x4_t sum4 = cactus_vadd_f16(lo, hi);
+>     float16x4_t sum2 = cactus_vadd_f16(sum4, vext_f16(sum4, sum4, 2));
+>     float16x4_t sum1 = cactus_vadd_f16(sum2, vext_f16(sum2, sum2, 1));
+116,123c111,118
+<                     acc[0][ni] = vfmaq_f16(acc[0][ni], a0_lo, b_lo);
+<                     acc[0][ni] = vfmaq_f16(acc[0][ni], a0_hi, b_hi);
+<                     acc[1][ni] = vfmaq_f16(acc[1][ni], a1_lo, b_lo);
+<                     acc[1][ni] = vfmaq_f16(acc[1][ni], a1_hi, b_hi);
+<                     acc[2][ni] = vfmaq_f16(acc[2][ni], a2_lo, b_lo);
+<                     acc[2][ni] = vfmaq_f16(acc[2][ni], a2_hi, b_hi);
+<                     acc[3][ni] = vfmaq_f16(acc[3][ni], a3_lo, b_lo);
+<                     acc[3][ni] = vfmaq_f16(acc[3][ni], a3_hi, b_hi);
+---
+>                     acc[0][ni] = cactus_vfmaq_f16(acc[0][ni], a0_lo, b_lo);
+>                     acc[0][ni] = cactus_vfmaq_f16(acc[0][ni], a0_hi, b_hi);
+>                     acc[1][ni] = cactus_vfmaq_f16(acc[1][ni], a1_lo, b_lo);
+>                     acc[1][ni] = cactus_vfmaq_f16(acc[1][ni], a1_hi, b_hi);
+>                     acc[2][ni] = cactus_vfmaq_f16(acc[2][ni], a2_lo, b_lo);
+>                     acc[2][ni] = cactus_vfmaq_f16(acc[2][ni], a2_hi, b_hi);
+>                     acc[3][ni] = cactus_vfmaq_f16(acc[3][ni], a3_lo, b_lo);
+>                     acc[3][ni] = cactus_vfmaq_f16(acc[3][ni], a3_hi, b_hi);
+135,138c130,133
+<                     acc[0][ni] = vfmaq_f16(acc[0][ni], a0_v, b_v);
+<                     acc[1][ni] = vfmaq_f16(acc[1][ni], a1_v, b_v);
+<                     acc[2][ni] = vfmaq_f16(acc[2][ni], a2_v, b_v);
+<                     acc[3][ni] = vfmaq_f16(acc[3][ni], a3_v, b_v);
+---
+>                     acc[0][ni] = cactus_vfmaq_f16(acc[0][ni], a0_v, b_v);
+>                     acc[1][ni] = cactus_vfmaq_f16(acc[1][ni], a1_v, b_v);
+>                     acc[2][ni] = cactus_vfmaq_f16(acc[2][ni], a2_v, b_v);
+>                     acc[3][ni] = cactus_vfmaq_f16(acc[3][ni], a3_v, b_v);

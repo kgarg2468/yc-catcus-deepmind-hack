@@ -12,3 +12,4 @@ __pycache__/
 /mobile-use/
 
 .DS_Store
+bridge/wda_proxy/.env.local

@@ -15,6 +15,7 @@ dependencies = [
 
 [project.scripts]
 wooly = "bridge.cli:main"
+wooly-receiver = "bridge.intent_receiver:main"
 
 [dependency-groups]
 dev = [

@@ -1,0 +1,23 @@
+{
+  "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/SourcePackages/checkouts/ZIPFoundation/Sources/ZIPFoundation/Archive+Helpers.swift" : {
+    "const-values" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphoneos/ZIPFoundation.build/Objects-normal/arm64/Archive+Helpers.swiftconstvalues",
+    "dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphoneos/ZIPFoundation.build/Objects-normal/arm64/Archive+Helpers.d",
+    "diagnostics" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphoneos/ZIPFoundation.build/Objects-normal/arm64/Archive+Helpers.dia",
+    "object" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphoneos/ZIPFoundation.build/Objects-normal/arm64/Archive+Helpers.o",
+    "swift-dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphoneos/ZIPFoundation.build/Objects-normal/arm64/Archive+Helpers.swiftdeps"
+  },
+  "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/SourcePackages/checkouts/ZIPFoundation/Sources/ZIPFoundation/Archive+MemoryFile.swift" : {
+    "const-values" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphoneos/ZIPFoundation.build/Objects-normal/arm64/Archive+MemoryFile.swiftconstvalues",
+    "dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphoneos/ZIPFoundation.build/Objects-normal/arm64/Archive+MemoryFile.d",
+    "diagnostics" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphoneos/ZIPFoundation.build/Objects-normal/arm64/Archive+MemoryFile.dia",
+    "object" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphoneos/ZIPFoundation.build/Objects-normal/arm64/Archive+MemoryFile.o",
+    "swift-dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphoneos/ZIPFoundation.build/Objects-normal/arm64/Archive+MemoryFile.swiftdeps"
+  },
+  "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/SourcePackages/checkouts/ZIPFoundation/Sources/ZIPFoundation/Archive+Progress.swift" : {
+    "const-values" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphoneos/ZIPFoundation.build/Objects-normal/arm64/Archive+Progress.swiftconstvalues",
+    "dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphoneos/ZIPFoundation.build/Objects-normal/arm64/Archive+Progress.d",
+    "diagnostics" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphoneos/ZIPFoundation.build/Objects-normal/arm64/Archive+Progress.dia",
+    "object" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphoneos/ZIPFoundation.build/Objects-normal/arm64/Archive+Progress.o",
+    "swift-dependencies" : "/Users/xiao/Downloads/Wooly/ios-app/CactusRouter/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphoneos/ZIPFoundation.build/Objects-normal/arm64/Archive+Progress.swiftdeps"
+  }
+}
