@@ -49,8 +49,8 @@ async def test_state_returns_bundle(client):
     assert r.json()["sim_id"]
 
 
-async def test_launch_calculator_then_verify(client):
-    r = await client.post("/action/launch", json={"bundle_id": "com.apple.calculator"})
+async def test_launch_then_verify(client):
+    r = await client.post("/action/launch", json={"bundle_id": "com.apple.mobilesafari"})
     assert r.status_code == 200
     await asyncio.sleep(2.0)
     r2 = await client.get("/state")
